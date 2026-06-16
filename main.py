@@ -1,6 +1,9 @@
 import random
 import bcrypt
+import time
 from otp import send_otp, verify_otp
+
+login_attempts = {}
 
 def generate_hash(psw):
     byte_psw = psw.encode('utf-8')
@@ -19,9 +22,7 @@ def check_password_strength(password):
     has_lower = any(c.islower() for c in password)
     has_digit = any(c.isdigit() for c in password)
     has_special = any(c in '!@#$%^&*()_+-=[]{}|;:,.<>?' for c in password)
-
     score = sum([length, has_upper, has_lower, has_digit, has_special])
-
     if score <= 2:
         return 'Weak'
     elif score <= 4:
@@ -63,16 +64,19 @@ def register_user():
             print(f'Generated password: {password}')
             print('Make sure to save it somewhere safe!')
             break
+        else:
+            print('Invalid choice, please enter 1 or 2.')
 
     hash_password = generate_hash(password)
     with open('users.txt', 'a') as f:
         f.write(f'{name},{email},{hash_password}\n')
     print('User successfully registered!')
 
-def forgot_password():
-    name = input('Enter your name: > ')
+def forgot_password(name=None):
+    if name is None:
+        name = input('Enter your name: > ')
     send_otp(name)
-    user_otp = input('Enter the OTP: > ')
+    user_otp = input('\nEnter the OTP: > ')
     if verify_otp(name, user_otp):
         new_password = input('Enter your new password: > ')
         new_hash = generate_hash(new_password)
@@ -93,19 +97,56 @@ def forgot_password():
 
 def login_user():
     name = input('Enter your name: > ')
-    password = input('Enter your password: > ')
-    with open('users.txt', 'r') as f:
-        users = f.readlines()
-    for user in users:
-        user_name, user_email, user_hash = user.strip().split(',')
-        if name == user_name and is_valid_hash(password, user_hash):
-            return True
 
-    print('Incorrect login.')
-    choice = input('Forgot your password? (y/n): > ')
-    if choice == 'y':
-        forgot_password()
-    return False
+    # check if user is locked out
+    if name in login_attempts:
+        attempts, lockout_time = login_attempts[name]
+        if attempts >= 3:
+            remaining = lockout_time - time.time()
+            if remaining > 0:
+                mins = int(remaining // 60)
+                secs = int(remaining % 60)
+                print(f'Account locked. Try again in {mins} min {secs} sec.')
+                return False
+            else:
+                del login_attempts[name]
+
+    while True:
+        password = input('Enter your password: > ')
+        with open('users.txt', 'r') as f:
+            users = f.readlines()
+        for user in users:
+            user_name, user_email, user_hash = user.strip().split(',')
+            if name == user_name and is_valid_hash(password, user_hash):
+                login_attempts.pop(name, None)
+                return True
+
+        # wrong password — update attempts
+        if name in login_attempts:
+            attempts, _ = login_attempts[name]
+            new_attempts = attempts + 1
+        else:
+            new_attempts = 1
+
+        if new_attempts >= 3:
+            login_attempts[name] = (new_attempts, time.time() + 600)
+            print('Too many failed attempts. Account locked for 10 minutes.')
+            return False
+        else:
+            login_attempts[name] = (new_attempts, time.time() + 600)
+            attempts_left = 3 - new_attempts
+            print(f'Incorrect login. {attempts_left} attempt(s) left.')
+
+            while True:
+                print('1. Try again\n2. Forgot password')
+                choice = input(': > ')
+                if choice == '1':
+                    break  # loops back to ask password only
+                elif choice == '2':
+                    forgot_password(name)  # passes name, no re-ask
+                    return False
+                else:
+                    print('Invalid choice, please enter 1 or 2.')
 
 def main():
     while True:
@@ -119,6 +160,8 @@ def main():
         elif choice == '3':
             print('Goodbye!')
             break
+        else:
+            print('Invalid choice, please enter 1, 2 or 3.')
 
 if __name__ == '__main__':
     main()
