@@ -1,5 +1,7 @@
 import random
 import smtplib
+import time
+store_otp = []
 from email.message import EmailMessage
 def get_email_from_name(name):
     with open('users.txt', 'r') as f:
@@ -14,7 +16,34 @@ def send_otp(name):
     if not email:
         print('User not found.')
         return
-otp = ''
-for i in range (6):
-    otp += str(random.randint(0, 9))
-print(otp)
+    otp = ''
+    for i in range (6):
+       otp += str(random.randint(0, 9))
+    store_otp[email] = {
+        "otp" : otp,
+        "expiry" : time.time() + 300
+
+
+    }
+
+    message = EmailMessage()
+    message['From'] = 'aigtp@gmail.com'
+    message['To'] = email
+    message['Subject'] = 'Your OTP'
+    message.set_content(f'Hello {name},\n\nYour OTP is: {otp}\nExpires in 5 minutes. Do not share it.')
+
+    with smtplib.SMTP('smtp.gmail.com', 465) as server:
+        server.login('aigtp@gmail.com', 'your_password')
+        server.sendmail('you@gmail.com', email, message.as_string())
+    print('OTP sent to your email.')
+    return otp
+def verify_otp(real_otp, usergiven_otp):
+    if real_otp == usergiven_otp:
+        print('OTP verified successfully!')
+        return True
+    else:
+        print('Invalid otp')
+        return False
+    
+    del store_otp[email]  # OTP used, delete it
+    return True
