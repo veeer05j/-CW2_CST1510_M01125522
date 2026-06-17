@@ -55,10 +55,10 @@ def register_user():
             password = input('Enter your password: > ')
             strength = check_password_strength(password)
             print(f'Password strength: {strength}')
-            if strength == 'Weak':
+            if strength != 'Strong':
                 print('Password too weak, please choose a stronger one.')
+                print('Use different types of characters(string, special characters, numbers, upper case and lower case)')
                 continue
-            break
         elif choice == '2':
             password = generate_password()
             print(f'Generated password: {password}')
@@ -85,8 +85,9 @@ def forgot_password(name=None):
                 new_password = input('Enter your new password: > ')
                 strength = check_password_strength(new_password)
                 print(f'Password strength: {strength}')
-                if strength == 'Weak':
-                    print('Password too weak, please choose a stronger one.')
+                if strength != 'Strong':
+                    print('Password is too weak. It must be strong to proceed.')
+                    print('Tip: Use 8+ characters with uppercase, lowercase, numbers and symbols.')
                     continue
                 break
             elif choice == '2':
@@ -112,7 +113,6 @@ def forgot_password(name=None):
         print('Password reset successful!')
     else:
         print('Incorrect or expired OTP.')
-
 def login_user():
     name = input('Enter your name: > ')
 
