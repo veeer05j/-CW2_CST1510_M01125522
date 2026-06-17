@@ -46,8 +46,15 @@ def register_user():
         else:
             break
 
-    email = input('Enter your email: > ')
-
+    while True:
+        email = input('Enter your email: > ')
+        with open('users.txt', 'r') as f:
+            users = f.readlines()
+        taken = any(user.strip().split(',')[1] == email for user in users)
+        if taken:
+            print('Email already registered, please use another one.')
+        else:
+            break
     while True:
         print('1. Enter my own password\n2. Generate a strong password')
         choice = input(': > ')
@@ -56,9 +63,10 @@ def register_user():
             strength = check_password_strength(password)
             print(f'Password strength: {strength}')
             if strength != 'Strong':
-                print('Password too weak, please choose a stronger one.')
-                print('Use different types of characters(string, special characters, numbers, upper case and lower case)')
+                print(f'Password is {strength}. It must be strong to proceed.')
+                print('Tip: Use 8+ characters with uppercase, lowercase, numbers and symbols.')
                 continue
+            break
         elif choice == '2':
             password = generate_password()
             print(f'Generated password: {password}')
@@ -75,6 +83,14 @@ def register_user():
 def forgot_password(name=None):
     if name is None:
         name = input('Enter your name: > ')
+
+    with open('users.txt', 'r') as f:
+        users = f.readlines()
+    user_exists = any(user.strip().split(',')[0] == name for user in users)
+    if not user_exists:
+        print('User not found.')
+        return
+
     send_otp(name)
     user_otp = input('Enter the OTP: > ')
     if verify_otp(name, user_otp):
@@ -86,7 +102,7 @@ def forgot_password(name=None):
                 strength = check_password_strength(new_password)
                 print(f'Password strength: {strength}')
                 if strength != 'Strong':
-                    print('Password is too weak. It must be strong to proceed.')
+                    print(f'Password is {strength}. It must be strong to proceed.')
                     print('Tip: Use 8+ characters with uppercase, lowercase, numbers and symbols.')
                     continue
                 break
@@ -113,8 +129,27 @@ def forgot_password(name=None):
         print('Password reset successful!')
     else:
         print('Incorrect or expired OTP.')
+
 def login_user():
-    name = input('Enter your name: > ')
+    total_wrong_name_attempts = 0
+
+    while True:
+        name = input('Enter your name: > ')
+        with open('users.txt', 'r') as f:
+            users = f.readlines()
+        user_exists = any(user.strip().split(',')[0] == name for user in users)
+
+        if not user_exists:
+            total_wrong_name_attempts += 1
+            attempts_left = 3 - total_wrong_name_attempts
+            if total_wrong_name_attempts >= 3:
+                print('Too many failed attempts. Account locked for 10 minutes.')
+                time.sleep(600)
+                return False
+            else:
+                print(f'User not found. {attempts_left} attempt(s) left.')
+        else:
+            break
 
     if name in login_attempts:
         attempts, lockout_time = login_attempts[name]
