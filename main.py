@@ -76,9 +76,27 @@ def forgot_password(name=None):
     if name is None:
         name = input('Enter your name: > ')
     send_otp(name)
-    user_otp = input('\nEnter the OTP: > ')
+    user_otp = input('Enter the OTP: > ')
     if verify_otp(name, user_otp):
-        new_password = input('Enter your new password: > ')
+        while True:
+            print('1. Enter my own password\n2. Generate a strong password')
+            choice = input(': > ')
+            if choice == '1':
+                new_password = input('Enter your new password: > ')
+                strength = check_password_strength(new_password)
+                print(f'Password strength: {strength}')
+                if strength == 'Weak':
+                    print('Password too weak, please choose a stronger one.')
+                    continue
+                break
+            elif choice == '2':
+                new_password = generate_password()
+                print(f'Generated password: {new_password}')
+                print('Make sure to save it somewhere safe!')
+                break
+            else:
+                print('Invalid choice, please enter 1 or 2.')
+
         new_hash = generate_hash(new_password)
         with open('users.txt', 'r') as f:
             users = f.readlines()
@@ -98,7 +116,6 @@ def forgot_password(name=None):
 def login_user():
     name = input('Enter your name: > ')
 
-    # check if user is locked out
     if name in login_attempts:
         attempts, lockout_time = login_attempts[name]
         if attempts >= 3:
@@ -121,7 +138,6 @@ def login_user():
                 login_attempts.pop(name, None)
                 return True
 
-        # wrong password — update attempts
         if name in login_attempts:
             attempts, _ = login_attempts[name]
             new_attempts = attempts + 1
@@ -141,9 +157,9 @@ def login_user():
                 print('1. Try again\n2. Forgot password')
                 choice = input(': > ')
                 if choice == '1':
-                    break  # loops back to ask password only
+                    break
                 elif choice == '2':
-                    forgot_password(name)  # passes name, no re-ask
+                    forgot_password(name)
                     return False
                 else:
                     print('Invalid choice, please enter 1 or 2.')

@@ -44,7 +44,7 @@ def verify_otp(name, usergiven_otp):
     if not record:
         print('No OTP was sent.')
         return False
-    if time.time() > record['expires']:
+    if time.time() > record['expiry']:
         del store_otp[email]
         print('OTP has expired.')
         return False
