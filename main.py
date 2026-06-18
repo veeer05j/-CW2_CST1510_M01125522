@@ -48,7 +48,7 @@ def register_user():
 
     while True:
         email = input('Enter your email: > ')
-        with open('users.txt', 'r') as f:
+        with open('DATA/users.txt', 'r') as f:
             users = f.readlines()
         taken = any(user.strip().split(',')[1] == email for user in users)
         if taken:
@@ -135,7 +135,7 @@ def login_user():
 
     while True:
         name = input('Enter your name: > ')
-        with open('users.txt', 'r') as f:
+        with open('DATA/users.txt', 'r') as f:
             users = f.readlines()
         user_exists = any(user.strip().split(',')[0] == name for user in users)
 
