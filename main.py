@@ -18,11 +18,11 @@ def is_valid_hash(psw, hash):
 
 def check_password_strength(password):
     length = len(password) >= 8
-    has_upper = any(c.isupper() for c in password)
-    has_lower = any(c.islower() for c in password)
-    has_digit = any(c.isdigit() for c in password)
-    has_special = any(c in '!@#$%^&*()_+-=[]{}|;:,.<>?' for c in password)
-    score = sum([length, has_upper, has_lower, has_digit, has_special])
+    upper = any(c.isupper() for c in password)
+    lower = any(c.islower() for c in password)
+    digit = any(c.isdigit() for c in password)
+    special = any(c in '!@#$%^&*()_+-=[]{}|;:,.<>?' for c in password)
+    score = sum([length, upper, lower, digit, special])
     if score <= 2:
         return 'Weak'
     elif score <= 4:
@@ -38,7 +38,7 @@ def generate_password():
 def register_user():
     while True:
         name = input('Enter your name: > ')
-        with open('users.txt', 'r') as f:
+        with open('DATA/users.txt', 'r') as f:
             users = f.readlines()
         taken = any(user.strip().split(',')[0] == name for user in users)
         if taken:
@@ -60,6 +60,9 @@ def register_user():
         choice = input(': > ')
         if choice == '1':
             password = input('Enter your password: > ')
+            if len(password) > 256:
+                print('Password too long. Please use a password with 256 characters or less.')
+                continue
             strength = check_password_strength(password)
             print(f'Password strength: {strength}')
             if strength != 'Strong':
@@ -84,7 +87,7 @@ def forgot_password(name=None):
     if name is None:
         name = input('Enter your name: > ')
 
-    with open('users.txt', 'r') as f:
+    with open('DATA/users.txt', 'r') as f:
         users = f.readlines()
     user_exists = any(user.strip().split(',')[0] == name for user in users)
     if not user_exists:
@@ -115,7 +118,7 @@ def forgot_password(name=None):
                 print('Invalid choice, please enter 1 or 2.')
 
         new_hash = generate_hash(new_password)
-        with open('users.txt', 'r') as f:
+        with open('DATA/users.txt', 'r') as f:
             users = f.readlines()
         updated = []
         for user in users:
@@ -165,7 +168,7 @@ def login_user():
 
     while True:
         password = input('Enter your password: > ')
-        with open('users.txt', 'r') as f:
+        with open('DATA/users.txt', 'r') as f:
             users = f.readlines()
         for user in users:
             user_name, user_email, user_hash = user.strip().split(',')

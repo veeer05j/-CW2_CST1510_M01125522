@@ -4,7 +4,7 @@ import time
 store_otp = {}
 from email.message import EmailMessage
 def get_email_from_name(name):
-    with open('users.txt', 'r') as f:
+    with open('DATA/users.txt', 'r') as f:
         users = f.readlines()
     for user in users:
         user_name, user_email, user_hash = user.strip().split(',')
