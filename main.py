@@ -2,7 +2,8 @@ import random
 import bcrypt
 import time
 from otp import send_otp, verify_otp
-
+import sqlite3
+import pandas as pd
 login_attempts = {}
 
 def generate_hash(psw):
@@ -217,5 +218,102 @@ def main():
         else:
             print('Invalid choice, please enter 1, 2 or 3.')
 
-if __name__ == '__main__':
-    main()
+# if __name__ == '__main__':
+#     main()
+def create_user_table():
+
+    cur = conn.cursor()
+    sql = '''CREATE TABLE users (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    username      TEXT    NOT NULL UNIQUE,
+    password_hash TEXT    NOT NULL,
+    email         TEXT    NOT NULL UNIQUE
+    );
+    '''
+    cur.execute(sql)
+    conn.commit()
+
+
+def add_user(conn, name, email, hash):
+    cur = conn.cursor()
+    sql = '''INSERT INTO users (username, password_hash, email) VALUES (?, ?, ?)'''
+    param = (name, hash, email)
+    cur.execute(sql, param)
+    conn.commit()
+
+def migrate_users(conn):
+    with open('DATA/users.txt', 'r') as f:
+        users = f.readlines()
+        for user in users:
+            name, email, hash = user.strip().split(',')
+            add_user(conn, name, email, hash)
+        
+def get_all_users(conn):
+    cur = conn.cursor()
+    sql = '''SELECT * FROM users'''
+    cur.execute(sql)
+    users = cur.fetchall()
+    conn.close()
+    return(users)
+
+def get_user(conn, name):
+    cur = conn.cursor()
+    sql = '''SELECT * FROM users WHERE username = ?'''
+    param = (name,)
+    cur.execute(sql, param)
+    user = cur.fetchone()
+    conn.close()
+
+    return(user)
+
+def update_user(conn, old_name, new_name):
+    cur = conn.cursor()
+    sql = '''UPDATE users SET username = ? WHERE username = ?'''
+    param = (new_name, old_name)
+    cur.execute(sql, param)
+    conn.commit()
+
+def delete_user(conn, user_name):
+    cur = conn.cursor()
+    sql = '''DELETE FROM users WHERE username = ?'''
+    param = (user_name,)
+    cur.execute(sql, param)
+    conn.commit()
+
+def migrate_cyber_incidents(conn):
+    data = pd.read_csv('DATA/cyber_incidents.csv')
+    data.to_sql('cyber_incidents', conn)
+
+def migrate_datasets_metadata(conn):
+    data = pd.read_csv('DATA/datasets_metadata.csv')
+    data.to_sql('datasets_metadata', conn)
+
+def migrate_it_tickets(conn):
+    data = pd.read_csv('DATA/it_tickets.csv')
+    data.to_sql('it_tickets', conn)
+
+def get_all_cyber_incidents(conn):
+    sql = 'SELECT * FROM cyber_incidents'
+    data = pd.read_sql(sql, conn)
+    conn.close()
+    return(data)
+
+def get_all_datasets_metadata(conn):
+    sql = 'SELECT * FROM datasets_metadata'
+    data = pd.read_sql(sql, conn)
+    conn.close()
+    return(data)
+
+def get_all_it_tickets(conn):
+    sql = 'SELECT * FROM it_tickets'
+    data = pd.read_sql(sql, conn)
+    conn.close()
+    return(data)
+
+
+
+
+
+#read data from user
+conn = sqlite3.connect('DATA/project_data.db')
+
