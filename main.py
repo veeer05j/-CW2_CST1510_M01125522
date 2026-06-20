@@ -4,6 +4,8 @@ import time
 from otp import send_otp, verify_otp
 import sqlite3
 import pandas as pd
+from app_model.db import conn
+from app_model.users import add_user, get_user
 login_attempts = {}
 
 def generate_hash(psw):
@@ -15,7 +17,8 @@ def generate_hash(psw):
 def is_valid_hash(psw, hash):
     hash_ = hash.encode('utf-8')
     byte_psw = psw.encode('utf-8')
-    return bcrypt.checkpw(byte_psw, hash_)
+    is_valid = bcrypt.checkpw(byte_psw, hash_)
+    return is_valid
 
 def check_password_strength(password):
     length = len(password) >= 8
@@ -36,13 +39,10 @@ def generate_password():
     chars = string.ascii_letters + string.digits + '!@#$%^&*'
     return ''.join(random.choices(chars, k=12))
 
-def register_user():
+def register_user(conn):
     while True:
         name = input('Enter your name: > ')
-        with open('DATA/users.txt', 'r') as f:
-            users = f.readlines()
-        taken = any(user.strip().split(',')[0] == name for user in users)
-        if taken:
+        if get_user(conn, name):             
             print('Username already taken, please choose another one.')
         else:
             break
@@ -80,8 +80,7 @@ def register_user():
             print('Invalid choice, please enter 1 or 2.')
 
     hash_password = generate_hash(password)
-    with open('users.txt', 'a') as f:
-        f.write(f'{name},{email},{hash_password}\n')
+    add_user(conn, name, email, hash_password)
     print('User successfully registered!')
 
 def forgot_password(name=None):
@@ -128,22 +127,19 @@ def forgot_password(name=None):
                 updated.append(f'{user_name},{user_email},{new_hash}\n')
             else:
                 updated.append(user)
-        with open('users.txt', 'w') as f:
+        with open('DATA/users.txt', 'w') as f:
             f.writelines(updated)
         print('Password reset successful!')
     else:
         print('Incorrect or expired OTP.')
 
-def login_user():
+def login_user(conn):
     total_wrong_name_attempts = 0
-
     while True:
         name = input('Enter your name: > ')
-        with open('DATA/users.txt', 'r') as f:
-            users = f.readlines()
-        user_exists = any(user.strip().split(',')[0] == name for user in users)
+        user = get_user(conn, name)
 
-        if not user_exists:
+        if not user:
             total_wrong_name_attempts += 1
             attempts_left = 3 - total_wrong_name_attempts
             if total_wrong_name_attempts >= 3:
@@ -169,11 +165,9 @@ def login_user():
 
     while True:
         password = input('Enter your password: > ')
-        with open('DATA/users.txt', 'r') as f:
-            users = f.readlines()
-        for user in users:
-            user_name, user_email, user_hash = user.strip().split(',')
-            if name == user_name and is_valid_hash(password, user_hash):
+        id, user_name, user_hash, user_email = get_user(conn, name)
+        print(f'Welcome back, {user_name}!')
+        if name == user_name and is_valid_hash(password, user_hash):
                 login_attempts.pop(name, None)
                 return True
 
@@ -208,9 +202,9 @@ def main():
         print('1. To Register\n2. To Log in\n3. To Exit')
         choice = input(': > ')
         if choice == '1':
-            register_user()
+            register_user(conn)
         elif choice == '2':
-            if login_user():
+            if login_user(conn):
                 print('Login successful!')
         elif choice == '3':
             print('Goodbye!')
@@ -218,102 +212,20 @@ def main():
         else:
             print('Invalid choice, please enter 1, 2 or 3.')
 
-# if __name__ == '__main__':
-#     main()
-def create_user_table():
-
-    cur = conn.cursor()
-    sql = '''CREATE TABLE users (
-    id            INTEGER PRIMARY KEY AUTOINCREMENT,
-    username      TEXT    NOT NULL UNIQUE,
-    password_hash TEXT    NOT NULL,
-    email         TEXT    NOT NULL UNIQUE
-    );
-    '''
-    cur.execute(sql)
-    conn.commit()
-
-
-def add_user(conn, name, email, hash):
-    cur = conn.cursor()
-    sql = '''INSERT INTO users (username, password_hash, email) VALUES (?, ?, ?)'''
-    param = (name, hash, email)
-    cur.execute(sql, param)
-    conn.commit()
-
-def migrate_users(conn):
-    with open('DATA/users.txt', 'r') as f:
-        users = f.readlines()
-        for user in users:
-            name, email, hash = user.strip().split(',')
-            add_user(conn, name, email, hash)
-        
-def get_all_users(conn):
-    cur = conn.cursor()
-    sql = '''SELECT * FROM users'''
-    cur.execute(sql)
-    users = cur.fetchall()
-    conn.close()
-    return(users)
-
-def get_user(conn, name):
-    cur = conn.cursor()
-    sql = '''SELECT * FROM users WHERE username = ?'''
-    param = (name,)
-    cur.execute(sql, param)
-    user = cur.fetchone()
-    conn.close()
-
-    return(user)
-
-def update_user(conn, old_name, new_name):
-    cur = conn.cursor()
-    sql = '''UPDATE users SET username = ? WHERE username = ?'''
-    param = (new_name, old_name)
-    cur.execute(sql, param)
-    conn.commit()
-
-def delete_user(conn, user_name):
-    cur = conn.cursor()
-    sql = '''DELETE FROM users WHERE username = ?'''
-    param = (user_name,)
-    cur.execute(sql, param)
-    conn.commit()
-
-def migrate_cyber_incidents(conn):
-    data = pd.read_csv('DATA/cyber_incidents.csv')
-    data.to_sql('cyber_incidents', conn)
-
-def migrate_datasets_metadata(conn):
-    data = pd.read_csv('DATA/datasets_metadata.csv')
-    data.to_sql('datasets_metadata', conn)
-
-def migrate_it_tickets(conn):
-    data = pd.read_csv('DATA/it_tickets.csv')
-    data.to_sql('it_tickets', conn)
-
-def get_all_cyber_incidents(conn):
-    sql = 'SELECT * FROM cyber_incidents'
-    data = pd.read_sql(sql, conn)
-    conn.close()
-    return(data)
-
-def get_all_datasets_metadata(conn):
-    sql = 'SELECT * FROM datasets_metadata'
-    data = pd.read_sql(sql, conn)
-    conn.close()
-    return(data)
-
-def get_all_it_tickets(conn):
-    sql = 'SELECT * FROM it_tickets'
-    data = pd.read_sql(sql, conn)
-    conn.close()
-    return(data)
+if __name__ == '__main__':
+    main()
 
 
 
 
 
-#read data from user
-conn = sqlite3.connect('DATA/project_data.db')
+
+
+
+
+
+
+
+
+
 
