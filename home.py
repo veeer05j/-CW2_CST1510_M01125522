@@ -5,10 +5,44 @@ from app_model.metadata import get_all_datasets_metadata
 from app_model.db import get_connection
 import pandas as pd
 import plotly.express as px
+from groq import Groq
+
+client = Groq(api_key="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")
 
 st.set_page_config(page_title="Dashboard", page_icon="🏠", layout="wide")
 
 conn = get_connection()
+
+def ai_chatbox(data, key):
+    st.subheader("🤖 Ask AI about this data")
+
+    if f"messages_{key}" not in st.session_state:
+        st.session_state[f"messages_{key}"] = []
+
+    for message in st.session_state[f"messages_{key}"]:
+        with st.chat_message(message["role"]):
+            st.write(message["content"])
+
+    if prompt := st.chat_input("Ask something about this data...", key=f"chat_{key}"):
+        st.session_state[f"messages_{key}"].append({"role": "user", "content": prompt})
+        with st.chat_message("user"):
+            st.write(prompt)
+
+        with st.chat_message("assistant"):
+            with st.spinner("Thinking..."):
+                try:
+                    response = client.chat.completions.create(
+                        model="llama-3.3-70b-versatile",
+                        messages=[
+                            {"role": "system", "content": f"You are a data analyst. Here is the dataset:\n{data.head(50).to_string()}"},
+                            *st.session_state[f"messages_{key}"]
+                        ]
+                    )
+                    answer = response.choices[0].message.content
+                    st.write(answer)
+                    st.session_state[f"messages_{key}"].append({"role": "assistant", "content": answer})
+                except Exception as e:
+                    st.error(f"Error: {e}")
 
 # ── Sidebar ──
 with st.sidebar:
@@ -16,7 +50,7 @@ with st.sidebar:
     with st.expander("📊 Dashboard", expanded=False):
         page = st.radio("", ["🛡️ Cyber Incidents", "🎫 IT Tickets", "📊 Metadata"])
 
-# ── Pages ──
+# ── Cyber Incidents ──
 if page == "🛡️ Cyber Incidents":
     st.title("🛡️ Cyber Incidents")
     data = get_all_cyber_incidents(conn)
@@ -49,7 +83,9 @@ if page == "🛡️ Cyber Incidents":
 
     st.subheader("Filtered Data")
     st.dataframe(filtered_data)
+    ai_chatbox(filtered_data, "cyber")
 
+# ── IT Tickets ──
 elif page == "🎫 IT Tickets":
     st.title("🎫 IT Tickets")
     data = get_all_it_tickets(conn)
@@ -82,7 +118,9 @@ elif page == "🎫 IT Tickets":
 
     st.subheader("Filtered Data")
     st.dataframe(filtered_data)
+    ai_chatbox(filtered_data, "tickets")
 
+# ── Metadata ──
 elif page == "📊 Metadata":
     st.title("📊 Datasets Metadata")
     data = get_all_datasets_metadata(conn)
@@ -113,4 +151,4 @@ elif page == "📊 Metadata":
 
     st.subheader("Filtered Data")
     st.dataframe(filtered_data)
-
+    ai_chatbox(filtered_data, "metadata")
