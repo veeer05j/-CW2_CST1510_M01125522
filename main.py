@@ -1,5 +1,5 @@
 import random
-import bcrypt
+from hashing import is_valid_hash, generate_hash,check_password_strength
 import time
 from datetime import datetime, timedelta
 from otp import send_otp, verify_otp
@@ -10,31 +10,8 @@ from app_model.users import add_user, get_user, get_all_users, delete_user, upda
 login_attempts = {}
 last_login = {}
 
-def generate_hash(psw):
-    byte_psw = psw.encode('utf-8')
-    salt = bcrypt.gensalt()
-    hash = bcrypt.hashpw(byte_psw, salt)
-    return hash.decode('utf-8')
 
-def is_valid_hash(psw, hash):
-    hash_ = hash.encode('utf-8')
-    byte_psw = psw.encode('utf-8')
-    is_valid = bcrypt.checkpw(byte_psw, hash_)
-    return is_valid
 
-def check_password_strength(password):
-    length = len(password) >= 8
-    upper = any(c.isupper() for c in password)
-    lower = any(c.islower() for c in password)
-    digit = any(c.isdigit() for c in password)
-    special = any(c in '!@#$%^&*()_+-=[]{}|;:,.<>?' for c in password)
-    score = sum([length, upper, lower, digit, special])
-    if score <= 2:
-        return 'Weak'
-    elif score <= 4:
-        return 'Medium'
-    else:
-        return 'Strong'
 
 def generate_password():
     import string
@@ -199,7 +176,7 @@ def login_user(conn):
                     return False
                 else:
                     print('Invalid choice, please enter 1 or 2.')
-                    
+
 ADMIN_USERNAME = 'admin'
 ADMIN_PASSWORD = 'Admin@1234'
 
@@ -323,10 +300,10 @@ def admin_panel(conn):
         else:
             print('Invalid choice, please enter 1-5.')
 
-# ─────────────────────────────────────────────
+
 
 def main():
-    conn = get_connection()  # ✅ create connection here
+    conn = get_connection() 
     try:
         while True:
             print('1. To Register\n2. To Log in\n3. Admin Panel\n4. To Exit')
@@ -344,7 +321,7 @@ def main():
             else:
                 print('Invalid choice, please enter 1, 2, 3 or 4.')
     finally:
-        conn.close()  # ✅ only close at the end
+        conn.close()  
 
 if __name__ == '__main__':
     main()

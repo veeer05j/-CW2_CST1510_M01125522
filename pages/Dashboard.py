@@ -14,17 +14,21 @@ st.set_page_config(
     page_icon="📊", 
     layout="wide")
 
-
-conn = get_connection()
-
 if 'logged_in' not in st.session_state:
     st.session_state['logged_in'] = False
     
 if not st.session_state['logged_in']:
     st.warning("Please log in first")
+    if st.button("Go to login page"):
+        st.session_state["logged_in"] = False
+        st.switch_page("home.py")
     st.stop()
 else:
     st.success("You are logged in")
+
+conn = get_connection()
+
+
 
 def ai_chatbox(data, key):
     st.subheader("🤖 Ask AI about this data")
