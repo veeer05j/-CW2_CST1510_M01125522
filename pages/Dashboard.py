@@ -49,7 +49,7 @@ def ai_chatbox(data, key):
                     response = client.chat.completions.create(
                         model="llama-3.3-70b-versatile",
                         messages=[
-                            {"role": "system", "content": f"You are a data analyst. Here is the dataset:\n{data.head(50).to_string()}"},
+                            {"role": "system", "content": f"You are a helpful data analyst. Analyze this data and answer questions about it:\n{data.to_string()}"},
                             *st.session_state[f"messages_{key}"]
                         ]
                     )

@@ -129,8 +129,11 @@ with tab_register:
     register_username = st.text_input("New Username", key="register_username")
     if register_username and get_user(conn, register_username):
         st.error('Username already taken.')
+    if register_username and len(register_username) < 8:
+        st.warning("Username should be at least 8 characters.")
 
     register_email = st.text_input("New Email", key="register_email")
+    email_taken = False
     if register_email:
         with open('DATA/users.txt', 'r') as f:
             users = f.readlines()
@@ -143,6 +146,11 @@ with tab_register:
         register_password = st.text_input("New Password", type="password",
                                           key="register_password_input",
                                           value=st.session_state['register_password'])
+        if register_password and len(register_password) < 8:
+            st.warning("Password should be at least 8 characters.")
+        if register_password and len(register_password) > 256:
+            st.error("Password too long. Must be 256 characters or less.")
+
     with col2:
         st.write("")
         st.write("")
@@ -153,7 +161,7 @@ with tab_register:
             st.rerun()
 
     if st.session_state['register_password']:
-        st.info(f"Generated password: {st.session_state['register_password']}")
+        st.info(f"Generated password: `{st.session_state['register_password']}` — copy and paste it into the field above!")
 
     if register_password:
         strength = check_password_strength(register_password)
@@ -168,6 +176,12 @@ with tab_register:
         password_to_use = st.session_state['register_password'] or register_password
         if not register_username or not register_email or not password_to_use:
             st.error('Please fill in all fields.')
+        elif len(register_username) < 8:
+            st.error('Username must be at least 8 characters.')
+        elif len(password_to_use) < 8:
+            st.error('Password must be at least 8 characters.')
+        elif len(password_to_use) > 256:
+            st.error('Password too long. Please use a password with 256 characters or less.')
         elif check_password_strength(password_to_use) != 'Strong':
             st.error('Password must be Strong to register.')
         elif get_user(conn, register_username):
