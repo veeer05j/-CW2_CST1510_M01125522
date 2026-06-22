@@ -9,10 +9,6 @@ st.set_page_config(page_title="Admin Panel", page_icon="🔐", layout="wide")
 
 conn = get_connection()
 
-# ─────────────────────────────────────────────
-# SESSION STATE
-# ─────────────────────────────────────────────
-
 if 'admin_logged_in' not in st.session_state:
     st.session_state['admin_logged_in'] = False
 
@@ -22,19 +18,15 @@ if 'login_attempts' not in st.session_state:
 if 'last_login' not in st.session_state:
     st.session_state['last_login'] = {}
 
-# ─────────────────────────────────────────────
-# CHECK IF ADMIN IS LOGGED IN
-# ─────────────────────────────────────────────
-
 if not st.session_state['admin_logged_in']:
     st.error('You must log in as admin first.')
     if st.button('← Back to Home'):
         st.switch_page('home.py')
     st.stop()
 
-# ─────────────────────────────────────────────
-# ADMIN PANEL
-# ─────────────────────────────────────────────
+with st.sidebar:
+    if st.button("📊 View Dashboard"):
+        st.switch_page("pages/Dashboard.py")
 
 st.title("🔐 Admin Panel")
 
@@ -54,10 +46,6 @@ tab_users, tab_attempts, tab_inactive = st.tabs([
     "🔒 Login Attempts",
     "💤 Inactive Users"
 ])
-
-# ─────────────────────────────────────────────
-# ALL USERS TAB
-# ─────────────────────────────────────────────
 
 with tab_users:
     st.subheader("All Users")
@@ -80,6 +68,7 @@ with tab_users:
             data.append({
                 'ID': id,
                 'Username': user_name,
+                'Hashed password': user_hash,
                 'Email': user_email,
                 'Status': status,
                 'Failed Attempts': attempts
@@ -95,15 +84,20 @@ with tab_users:
         elif not get_user(conn, name_to_delete):
             st.error('User not found.')
         else:
+            user = get_user(conn, name_to_delete)
+            id, user_name, user_hash, user_email = user
             delete_user(conn, name_to_delete)
             st.session_state['login_attempts'].pop(name_to_delete, None)
             st.session_state['last_login'].pop(name_to_delete, None)
+
+            with open('DATA/users.txt', 'r') as f:
+                users = f.readlines()
+            updated = [u for u in users if u.strip().split(',')[0] != name_to_delete]
+            with open('DATA/users.txt', 'w') as f:
+                f.writelines(updated)
+
             st.success(f'User "{name_to_delete}" deleted successfully.')
             st.rerun()
-
-# ─────────────────────────────────────────────
-# LOGIN ATTEMPTS TAB
-# ─────────────────────────────────────────────
 
 with tab_attempts:
     st.subheader("Login Attempts")
@@ -126,10 +120,6 @@ with tab_attempts:
                 'Locked': locked
             })
         st.dataframe(pd.DataFrame(data), use_container_width=True)
-
-# ─────────────────────────────────────────────
-# INACTIVE USERS TAB
-# ─────────────────────────────────────────────
 
 with tab_inactive:
     st.subheader("Inactive Users (Offline if 3+ days)")

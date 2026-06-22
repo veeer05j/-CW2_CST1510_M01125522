@@ -2,10 +2,9 @@ import streamlit as st
 import time
 import random
 import string
-import pandas as pd
 from datetime import datetime
 from hashing import generate_hash, is_valid_hash, check_password_strength
-from app_model.users import add_user, get_user, get_all_users, delete_user
+from app_model.users import add_user, get_user
 from app_model.db import get_connection
 
 st.set_page_config(
@@ -54,10 +53,6 @@ ADMIN_USERNAME = 'admin'
 ADMIN_PASSWORD = 'Admin@1234'
 
 tab_login, tab_register, tab_admin = st.tabs(["Login", "Register", "Admin"])
-
-# ─────────────────────────────────────────────
-# LOGIN TAB
-# ─────────────────────────────────────────────
 
 with tab_login:
     login_username = st.text_input("Username", key="login_username")
@@ -130,18 +125,24 @@ with tab_login:
         st.session_state['from_login'] = True
         st.switch_page("pages/ForgotPassword.py")
 
-# ─────────────────────────────────────────────
-# REGISTER TAB
-# ─────────────────────────────────────────────
-
 with tab_register:
     register_username = st.text_input("New Username", key="register_username")
+    if register_username and get_user(conn, register_username):
+        st.error('Username already taken.')
+
     register_email = st.text_input("New Email", key="register_email")
+    if register_email:
+        with open('DATA/users.txt', 'r') as f:
+            users = f.readlines()
+        email_taken = any(user.strip().split(',')[1] == register_email for user in users)
+        if email_taken:
+            st.error('Email already registered.')
 
     col1, col2 = st.columns(2)
     with col1:
         register_password = st.text_input("New Password", type="password",
-                                          key="register_password")
+                                          key="register_password_input",
+                                          value=st.session_state['register_password'])
     with col2:
         st.write("")
         st.write("")
@@ -152,7 +153,10 @@ with tab_register:
             st.rerun()
 
     if st.session_state['register_password']:
-        strength = check_password_strength(st.session_state['register_password'])
+        st.info(f"Generated password: {st.session_state['register_password']}")
+
+    if register_password:
+        strength = check_password_strength(register_password)
         if strength == 'Weak':
             st.error(f'Password strength: {strength} — must be Strong to register.')
         elif strength == 'Medium':
@@ -161,30 +165,22 @@ with tab_register:
             st.success(f'Password strength: {strength}')
 
     if st.button("Register"):
-        password_to_use = st.session_state['register_password']
+        password_to_use = st.session_state['register_password'] or register_password
         if not register_username or not register_email or not password_to_use:
             st.error('Please fill in all fields.')
         elif check_password_strength(password_to_use) != 'Strong':
             st.error('Password must be Strong to register.')
         elif get_user(conn, register_username):
             st.error('Username already taken.')
+        elif email_taken:
+            st.error('Email already registered.')
         else:
-            with open('DATA/users.txt', 'r') as f:
-                users = f.readlines()
-            taken = any(user.strip().split(',')[1] == register_email for user in users)
-            if taken:
-                st.error('Email already registered.')
-            else:
-                hash_password = generate_hash(password_to_use)
-                add_user(conn, register_username, register_email, hash_password)
-                with open('DATA/users.txt', 'a') as f:
-                    f.write(f'{register_username},{register_email},{hash_password}\n')
-                st.session_state['register_password'] = ''
-                st.success('Registration successful! Please log in to access your data.')
-
-# ─────────────────────────────────────────────
-# ADMIN TAB
-# ─────────────────────────────────────────────
+            hash_password = generate_hash(password_to_use)
+            add_user(conn, register_username, register_email, hash_password)
+            with open('DATA/users.txt', 'a') as f:
+                f.write(f'{register_username},{register_email},{hash_password}\n')
+            st.session_state['register_password'] = ''
+            st.success('Registration successful! Please log in to access your data.')
 
 with tab_admin:
     if not st.session_state['admin_logged_in']:
@@ -221,4 +217,3 @@ with tab_admin:
                 st.switch_page("pages/Admin.py")
     else:
         st.switch_page("pages/Admin.py")
-                

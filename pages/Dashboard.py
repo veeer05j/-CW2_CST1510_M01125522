@@ -10,25 +10,23 @@ from groq import Groq
 client = Groq(api_key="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")
 
 st.set_page_config(
-    page_title="Dashboard", 
-    page_icon="📊", 
+    page_title="Dashboard",
+    page_icon="📊",
     layout="wide")
 
 if 'logged_in' not in st.session_state:
     st.session_state['logged_in'] = False
-    
-if not st.session_state['logged_in']:
+
+if 'admin_logged_in' not in st.session_state:
+    st.session_state['admin_logged_in'] = False
+
+if not st.session_state['logged_in'] and not st.session_state['admin_logged_in']:
     st.warning("Please log in first")
     if st.button("Go to login page"):
-        st.session_state["logged_in"] = False
         st.switch_page("home.py")
     st.stop()
-else:
-    st.success("You are logged in")
 
 conn = get_connection()
-
-
 
 def ai_chatbox(data, key):
     st.subheader("🤖 Ask AI about this data")
@@ -61,13 +59,25 @@ def ai_chatbox(data, key):
                 except Exception as e:
                     st.error(f"Error: {e}")
 
-# ── Sidebar ──
 with st.sidebar:
+    if st.session_state.get('admin_logged_in'):
+        st.write("👤 **Admin**")
+        if st.button("🔐 Back to Admin Panel"):
+            st.switch_page("pages/Admin.py")
+        if st.button("🚪 Logout Admin"):
+            st.session_state['admin_logged_in'] = False
+            st.switch_page("home.py")
+    else:
+        st.write(f"👤 **{st.session_state.get('username', 'User')}**")
+        if st.button("🚪 Logout"):
+            st.session_state['logged_in'] = False
+            st.session_state['username'] = ''
+            st.switch_page("home.py")
+    st.divider()
     st.title("Navigation")
     with st.expander("📊 Dashboard", expanded=False):
         page = st.radio("", ["🛡️ Cyber Incidents", "🎫 IT Tickets", "📊 Metadata"])
 
-# ── Cyber Incidents ──
 if page == "🛡️ Cyber Incidents":
     st.title("🛡️ Cyber Incidents")
     data = get_all_cyber_incidents(conn)
@@ -102,7 +112,6 @@ if page == "🛡️ Cyber Incidents":
     st.dataframe(filtered_data)
     ai_chatbox(filtered_data, "cyber")
 
-# ── IT Tickets ──
 elif page == "🎫 IT Tickets":
     st.title("🎫 IT Tickets")
     data = get_all_it_tickets(conn)
@@ -137,7 +146,6 @@ elif page == "🎫 IT Tickets":
     st.dataframe(filtered_data)
     ai_chatbox(filtered_data, "tickets")
 
-# ── Metadata ──
 elif page == "📊 Metadata":
     st.title("📊 Datasets Metadata")
     data = get_all_datasets_metadata(conn)
