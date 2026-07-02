@@ -6,6 +6,7 @@ def create_user_table(conn):
     username      TEXT    NOT NULL UNIQUE,
     password_hash TEXT    NOT NULL,
     email         TEXT    NOT NULL UNIQUE
+    profile_pic   BLOB    DEFAULT NULL
     );
     '''
     cur.execute(sql)

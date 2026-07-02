@@ -3,8 +3,9 @@ import time
 import random
 import string
 from datetime import datetime
+from streamlit_javascript import st_javascript
 from hashing import generate_hash, is_valid_hash, check_password_strength
-from app_model.users import add_user, get_user
+from app_model.users import add_user, get_user, migrate_add_columns, getfailed_attempts, setfailed_attempts, setlast_login, updateip_address
 from app_model.db import get_connection
 
 st.set_page_config(
@@ -15,18 +16,10 @@ st.set_page_config(
 st.title("Welcome to the home page 🏠")
 
 conn = get_connection()
+migrate_add_columns(conn)
 
 if 'logged_in' not in st.session_state:
     st.session_state['logged_in'] = False
-
-if 'login_attempts' not in st.session_state:
-    st.session_state['login_attempts'] = {}
-
-if 'last_login' not in st.session_state:
-    st.session_state['last_login'] = {}
-
-if 'locked_until' not in st.session_state:
-    st.session_state['locked_until'] = None
 
 if 'username_attempts' not in st.session_state:
     st.session_state['username_attempts'] = 0
@@ -85,39 +78,34 @@ with tab_login:
                 else:
                     st.error(f'User not found. {attempts_left} attempt(s) left.')
             else:
-                id, user_name, user_hash, user_email = user
+                id, user_name, user_hash, user_email, *_ = user
 
-                if login_username in st.session_state['login_attempts']:
-                    attempts, lockout_time = st.session_state['login_attempts'][login_username]
-                    if attempts >= 3:
-                        remaining = lockout_time - time.time()
-                        if remaining > 0:
-                            mins = int(remaining // 60)
-                            secs = int(remaining % 60)
-                            st.error(f'Account locked. Try again in {mins} min {secs} sec.')
-                            st.stop()
-                        else:
-                            del st.session_state['login_attempts'][login_username]
+                failed_attempts, locked_until = getfailed_attempts(conn, user_name)
+
+                if locked_until and locked_until > time.time():
+                    remaining = locked_until - time.time()
+                    mins = int(remaining // 60)
+                    secs = int(remaining % 60)
+                    st.error(f'Account locked. Try again in {mins} min {secs} sec.')
+                    st.stop()
 
                 if is_valid_hash(login_password, user_hash):
+                    ip = st_javascript("await fetch('https://api.ipify.org?format=json').then(r => r.json()).then(d => d.ip)")
+                    if ip and isinstance(ip, str):
+                        updateip_address(conn, user_name, ip)
+                    setfailed_attempts(conn, user_name, 0, 0)
+                    setlast_login(conn, user_name)
                     st.session_state['logged_in'] = True
                     st.session_state['username'] = user_name
-                    st.session_state['login_attempts'].pop(login_username, None)
-                    st.session_state['last_login'][user_name] = datetime.now()
                     st.success(f'Welcome back, {user_name}!')
                     st.switch_page("pages/Dashboard.py")
                 else:
-                    if login_username in st.session_state['login_attempts']:
-                        attempts, _ = st.session_state['login_attempts'][login_username]
-                        new_attempts = attempts + 1
-                    else:
-                        new_attempts = 1
-
+                    new_attempts = failed_attempts + 1
                     if new_attempts >= 3:
-                        st.session_state['login_attempts'][login_username] = (new_attempts, time.time() + 600)
+                        setfailed_attempts(conn, user_name, new_attempts, time.time() + 600)
                         st.error('Too many failed attempts. Account locked for 10 minutes.')
                     else:
-                        st.session_state['login_attempts'][login_username] = (new_attempts, time.time() + 600)
+                        setfailed_attempts(conn, user_name, new_attempts)
                         attempts_left = 3 - new_attempts
                         st.error(f'Incorrect password. {attempts_left} attempt(s) left.')
 
@@ -156,13 +144,22 @@ with tab_register:
         st.write("")
         if st.button("Generate Strong Password"):
             chars = string.ascii_letters + string.digits + '!@#$%^&*'
-            generated = ''.join(random.choices(chars, k=12))
+            while True:
+                generated = ''.join(random.choices(chars, k=12))
+                if (any(c.isupper() for c in generated) and
+                    any(c.islower() for c in generated) and
+                    any(c.isdigit() for c in generated) and
+                    any(c in '!@#$%^&*' for c in generated)):
+                    break
             st.session_state['register_password'] = generated
             st.rerun()
 
     if st.session_state['register_password']:
         st.info(f"Generated password: `{st.session_state['register_password']}` — copy and paste it into the field above!")
-
+    confirm_password = st.text_input("Confirm Password", type="password", key="confirm_password")
+    if confirm_password:
+            if register_password == confirm_password and register_password:
+                st.success("Passwords match!")
     if register_password:
         strength = check_password_strength(register_password)
         if strength == 'Weak':
@@ -182,6 +179,8 @@ with tab_register:
             st.error('Password must be at least 8 characters.')
         elif len(password_to_use) > 256:
             st.error('Password too long. Please use a password with 256 characters or less.')
+        elif password_to_use != confirm_password:
+            st.error("Passwords do not match.")
         elif check_password_strength(password_to_use) != 'Strong':
             st.error('Password must be Strong to register.')
         elif get_user(conn, register_username):
@@ -194,7 +193,7 @@ with tab_register:
             with open('DATA/users.txt', 'a') as f:
                 f.write(f'{register_username},{register_email},{hash_password}\n')
             st.session_state['register_password'] = ''
-            st.success('Registration successful! Please log in to access your data.')
+            st.switch_page('pages/terms.py')
 
 with tab_admin:
     if not st.session_state['admin_logged_in']:

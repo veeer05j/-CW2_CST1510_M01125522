@@ -38,7 +38,14 @@ if 'reset_password_value' not in st.session_state:
 
 def generate_password():
     chars = string.ascii_letters + string.digits + '!@#$%^&*'
-    return ''.join(random.choices(chars, k=12))
+    while True:
+        password = ''.join(random.choices(chars, k=12))
+        if (any(c.isupper() for c in password) and
+            any(c.islower() for c in password) and
+            any(c.isdigit() for c in password) and
+            any(c in '!@#$%^&*' for c in password)):
+            return password
+    
 
 if not st.session_state['otp_sent']:
     st.subheader("Step 1: Enter your username")
