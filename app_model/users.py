@@ -100,13 +100,3 @@ def setlast_login(conn, username):
     cur.execute('UPDATE users SET last_login = ? WHERE username = ?',
                 (datetime.now().strftime('%Y-%m-%d %H:%M:%S'), username))
     conn.commit()
-def updateip_address(conn, username, ip):
-    cur = conn.cursor()
-    cur.execute('UPDATE users SET ip_address = ? WHERE username = ?', (ip, username))
-    conn.commit()
-
-def ip_address(conn, username):
-    cur = conn.cursor()
-    cur.execute('SELECT ip_address FROM users WHERE username = ?', (username,))
-    result = cur.fetchone()
-    return result[0] if result else None

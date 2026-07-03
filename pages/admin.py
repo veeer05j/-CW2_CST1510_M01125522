@@ -2,7 +2,7 @@ import streamlit as st
 import time
 import pandas as pd
 from datetime import datetime
-from app_model.users import get_all_users, delete_user, get_user, getfailed_attempts, getlast_login, migrate_add_columns, ip_address
+from app_model.users import get_all_users, delete_user, get_user, getfailed_attempts, getlast_login, migrate_add_columns
 from app_model.db import get_connection
 import io
 
@@ -71,7 +71,6 @@ with tab_users:
             data.append({
                 'ID': id,
                 'Username': user_name,
-                'Ip address': ip_address(conn, user_name) or 'Unknown',
                 'Email': user_email,
                 'Status': status,
                 'Failed Attempts': attempts

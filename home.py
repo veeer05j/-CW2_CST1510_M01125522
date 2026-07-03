@@ -3,9 +3,8 @@ import time
 import random
 import string
 from datetime import datetime
-from streamlit_javascript import st_javascript
 from hashing import generate_hash, is_valid_hash, check_password_strength
-from app_model.users import add_user, get_user, migrate_add_columns, getfailed_attempts, setfailed_attempts, setlast_login, updateip_address
+from app_model.users import add_user, get_user, migrate_add_columns, getfailed_attempts, setfailed_attempts, setlast_login
 from app_model.db import get_connection
 
 st.set_page_config(
@@ -90,9 +89,6 @@ with tab_login:
                     st.stop()
 
                 if is_valid_hash(login_password, user_hash):
-                    ip = st_javascript("await fetch('https://api.ipify.org?format=json').then(r => r.json()).then(d => d.ip)")
-                    if ip and isinstance(ip, str):
-                        updateip_address(conn, user_name, ip)
                     setfailed_attempts(conn, user_name, 0, 0)
                     setlast_login(conn, user_name)
                     st.session_state['logged_in'] = True
