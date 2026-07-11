@@ -2,7 +2,14 @@ import streamlit as st
 import time
 
 st.set_page_config(page_title="Terms of Agreement", page_icon="📄")
+if 'registered' not in st.session_state:
+    st.session_state['registered'] = False
 
+if not st.session_state['registered']: 
+    st.warning("Please register first")
+    if st.button("Go to registration page"):
+        st.switch_page("home.py")
+    st.stop()
 st.title("Terms of Agreement")
 st.caption("Last updated: July 2, 2026")
 
