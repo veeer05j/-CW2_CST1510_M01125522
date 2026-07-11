@@ -1,15 +1,41 @@
 import streamlit as st
 import time
+from app_model.users import add_user
+from app_model.db import get_connection
+
 
 st.set_page_config(page_title="Terms of Agreement", page_icon="📄")
-if 'registered' not in st.session_state:
-    st.session_state['registered'] = False
 
-if not st.session_state['registered']: 
-    st.warning("Please register first")
+conn = get_connection()
+
+# -----------------------------
+# Session-state initialization
+# -----------------------------
+if "registered" not in st.session_state:
+    st.session_state["registered"] = False
+
+if "terms_accepted" not in st.session_state:
+    st.session_state["terms_accepted"] = False
+
+if "pending_user" not in st.session_state:
+    st.session_state["pending_user"] = None
+
+
+# -----------------------------
+# Only allow pending registrations
+# -----------------------------
+pending = st.session_state.get("pending_user")
+
+if not pending:
+    st.warning("No registration is in progress.")
     if st.button("Go to registration page"):
-        st.switch_page("home.py")
+        st.switch_page("Home.py")
     st.stop()
+
+
+# -----------------------------
+# Terms and conditions
+# -----------------------------
 st.title("Terms of Agreement")
 st.caption("Last updated: July 2, 2026")
 
@@ -58,12 +84,84 @@ If you have questions about these Terms, please contact the site administrator t
 with st.container(height=400, border=True):
     st.markdown(terms_text)
 
-st.markdown("---")
+st.divider()
 
-agree = st.checkbox("I have read and agree to the Terms of Agreement above")
+agree = st.checkbox(
+    "I have read and agree to the Terms of Agreement above",
+    key="terms_agreement_checkbox"
+)
 
-if st.button("I Agree", disabled=not agree, type="primary"):
-    st.success('Registration successful! Please log in to access Dashboard.')
-    st.session_state['register_password'] = ''
-    time.sleep(1.5)
-    st.switch_page("Home.py")
+col1, col2 = st.columns(2)
+
+# -----------------------------
+# Accept terms
+# -----------------------------
+with col1:
+    if st.button("I Agree", type="primary", disabled=not agree, key="accept_terms_button"):
+        pending = st.session_state.get("pending_user")
+
+        if not pending:
+            st.error("Your registration session has expired.")
+            st.stop()
+
+        username = pending["username"].strip()
+        email = pending["email"].strip()
+        stored_hash = pending["password"]
+
+        # If bcrypt returned bytes, convert them to a normal string
+        if isinstance(stored_hash, bytes):
+            stored_hash = stored_hash.decode("utf-8")
+
+        # Safety check to prevent storing an invalid password value
+        if not stored_hash.startswith(("$2a$", "$2b$", "$2y$")):
+            st.error("Invalid password hash. Please register again.")
+            st.session_state["pending_user"] = None
+            st.stop()
+
+        try:
+            # Password is already hashed in Home.py — save as-is
+            add_user(conn, username, email, stored_hash)
+
+            with open("DATA/users.txt", "a", encoding="utf-8") as file:
+                file.write(f"{username},{email},{stored_hash}\n")
+
+        except Exception:
+            st.error("Registration could not be completed. The username or email may already exist.")
+            st.stop()
+
+        # Registration completes only after accepting the terms
+        st.session_state["registered"] = True
+        st.session_state["terms_accepted"] = True
+        st.session_state["username"] = username
+
+        # Clear temporary registration data
+        st.session_state["pending_user"] = None
+        st.session_state["register_password"] = ""
+
+        st.session_state.pop("register_password_input", None)
+        st.session_state.pop("confirm_password", None)
+        st.session_state.pop("terms_agreement_checkbox", None)
+
+        st.success("Registration successful! Please log in to access the dashboard.")
+        time.sleep(1.5)
+        st.switch_page("Home.py")
+
+
+# -----------------------------
+# Decline terms
+# -----------------------------
+with col2:
+    if st.button("Decline", key="decline_terms_button"):
+        # Do not save anything to the database or users.txt
+        st.session_state["pending_user"] = None
+        st.session_state["registered"] = False
+        st.session_state["terms_accepted"] = False
+        st.session_state["register_password"] = ""
+
+        st.session_state.pop("register_password_input", None)
+        st.session_state.pop("confirm_password", None)
+        st.session_state.pop("terms_agreement_checkbox", None)
+
+        st.warning("Registration cancelled. You must accept the terms to create an account.")
+        time.sleep(1.5)
+        st.switch_page("Home.py")

@@ -4,7 +4,6 @@ from app_model.it_tickets import get_all_it_tickets
 from app_model.metadata import get_all_datasets_metadata
 from app_model.db import get_connection
 from app_model.users import addprofile_pic, getprofile_pic
-from app_model.translate import t, language_selector
 import pandas as pd
 import plotly.express as px
 from groq import Groq
@@ -32,7 +31,7 @@ if not st.session_state['logged_in'] and not st.session_state['admin_logged_in']
 conn = get_connection()
 
 def ai_chatbox(data, key):
-    st.subheader(t("🤖 Ask AI about this data"))
+    st.subheader("🤖 Ask AI about this data")
 
     if f"messages_{key}" not in st.session_state:
         st.session_state[f"messages_{key}"] = []
@@ -64,8 +63,8 @@ def ai_chatbox(data, key):
 
 with st.sidebar:
     if st.session_state.get('admin_logged_in'):
-        st.write(t("👤 **Admin**"))
-        uploaded_pic = st.file_uploader(t("Upload Profile Picture"), type=["png", "jpg", "jpeg"], key="admin_pic")
+        st.write("👤 **Admin**")
+        uploaded_pic = st.file_uploader("Upload Profile Picture", type=["png", "jpg", "jpeg"], key="admin_pic")
         if uploaded_pic:
             st.image(uploaded_pic, width=100)
             st.success("Profile picture updated!")
@@ -93,10 +92,15 @@ with st.sidebar:
             st.switch_page("home.py")
     st.divider()
     st.title("Navigation")
-    with st.expander("📊 Dashboard", expanded=False):
-        page = st.radio("", ("🛡️ Cyber Incidents"), ("🎫 IT Tickets"), ("📊 Metadata"))
+    with st.expander("📊 Dashboard", expanded=True):
+        # ✅ FIXED: all options in a single list
+        page = st.radio(
+            "Select a section",
+            ["🛡️ Cyber Incidents", "🎫 IT Tickets", "📊 Metadata"],
+            label_visibility="collapsed"
+        )
 
-if page == ("🛡️ Cyber Incidents"):
+if page == "🛡️ Cyber Incidents":
     st.title("🛡️ Cyber Incidents")
     data = get_all_cyber_incidents(conn)
     data['timestamp'] = pd.to_datetime(data['timestamp'])
@@ -107,7 +111,6 @@ if page == ("🛡️ Cyber Incidents"):
     else:
         col_filter1, col_filter2, col_filter3 = st.columns(3)
     
-        
         with col_filter1:
             severity_ = st.selectbox('Severity Level', data['severity'].unique())
         with col_filter2:
@@ -147,7 +150,7 @@ if page == ("🛡️ Cyber Incidents"):
     st.dataframe(filtered_data)
     ai_chatbox(filtered_data, "cyber")
 
-elif page == ("🎫 IT Tickets"):
+elif page == "🎫 IT Tickets":
     st.title("🎫 IT Tickets")
     data = get_all_it_tickets(conn)
     data['created_at'] = pd.to_datetime(data['created_at'])
@@ -201,7 +204,7 @@ elif page == ("🎫 IT Tickets"):
     st.dataframe(filtered_data)
     ai_chatbox(filtered_data, "tickets")
 
-elif page == ("📊 Metadata"):
+elif page == "📊 Metadata":
     st.title("📊 Datasets Metadata")
     data = get_all_datasets_metadata(conn)
     data['upload_date'] = pd.to_datetime(data['upload_date'])

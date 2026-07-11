@@ -2,7 +2,7 @@ import streamlit as st
 import time
 import random
 import string
-from datetime import datetime
+from datetime import datetime, date
 from hashing import generate_hash, is_valid_hash, check_password_strength
 from app_model.users import add_user, get_user, migrate_add_columns, getfailed_attempts, setfailed_attempts, setlast_login
 from app_model.db import get_connection
@@ -110,86 +110,120 @@ with tab_login:
         st.switch_page("pages/ForgotPassword.py")
 
 with tab_register:
-    register_username = st.text_input("New Username", key="register_username")
-    if register_username and get_user(conn, register_username):
-        st.error('Username already taken.')
-    if register_username and len(register_username) < 8:
-        st.warning("Username should be at least 8 characters.")
-
-    register_email = st.text_input("New Email", key="register_email")
-    email_taken = False
-    if register_email:
-        with open('DATA/users.txt', 'r') as f:
-            users = f.readlines()
-        email_taken = any(user.strip().split(',')[1] == register_email for user in users)
-        if email_taken:
-            st.error('Email already registered.')
-
-    col1, col2 = st.columns(2)
-    with col1:
-        register_password = st.text_input("New Password", type="password",
-                                          key="register_password_input",
-                                          value=st.session_state['register_password'])
-        if register_password and len(register_password) < 8:
-            st.warning("Password should be at least 8 characters.")
-        if register_password and len(register_password) > 256:
-            st.error("Password too long. Must be 256 characters or less.")
-
-    with col2:
-        st.write("")
-        st.write("")
-        if st.button("Generate Strong Password"):
-            chars = string.ascii_letters + string.digits + '!@#$%^&*'
-            while True:
-                generated = ''.join(random.choices(chars, k=12))
-                if (any(c.isupper() for c in generated) and
-                    any(c.islower() for c in generated) and
-                    any(c.isdigit() for c in generated) and
-                    any(c in '!@#$%^&*' for c in generated)):
-                    break
-            st.session_state['register_password'] = generated
-            st.rerun()
-
-    if st.session_state['register_password']:
-        st.info(f"Generated password: `{st.session_state['register_password']}` — copy and paste it into the field above!")
-    confirm_password = st.text_input("Confirm Password", type="password", key="confirm_password")
-    if confirm_password:
-            if register_password == confirm_password and register_password:
-                st.success("Passwords match!")
-    if register_password:
-        strength = check_password_strength(register_password)
-        if strength == 'Weak':
-            st.error(f'Password strength: {strength} — must be Strong to register.')
-        elif strength == 'Medium':
-            st.warning(f'Password strength: {strength} — must be Strong to register.')
-        else:
-            st.success(f'Password strength: {strength}')
-
-    if st.button("Register"):
-        password_to_use = st.session_state['register_password'] or register_password
-        if not register_username or not register_email or not password_to_use:
-            st.error('Please fill in all fields.')
-        elif len(register_username) < 8:
-            st.error('Username must be at least 8 characters.')
-        elif len(password_to_use) < 8:
-            st.error('Password must be at least 8 characters.')
-        elif len(password_to_use) > 256:
-            st.error('Password too long. Please use a password with 256 characters or less.')
-        elif password_to_use != confirm_password:
-            st.error("Passwords do not match.")
-        elif check_password_strength(password_to_use) != 'Strong':
-            st.error('Password must be Strong to register.')
-        elif get_user(conn, register_username):
+        register_username = st.text_input("New Username", key="register_username")
+        if register_username and get_user(conn, register_username):
             st.error('Username already taken.')
-        elif email_taken:
-            st.error('Email already registered.')
-        else:
-            hash_password = generate_hash(password_to_use)
-            add_user(conn, register_username, register_email, hash_password)
-            with open('DATA/users.txt', 'a') as f:
-                f.write(f'{register_username},{register_email},{hash_password}\n')
-            st.session_state['register_password'] = ''
-            st.switch_page('pages/terms.py')
+        if register_username and len(register_username) < 8:
+            st.warning("Username should be at least 8 characters.")
+
+        register_email = st.text_input("New Email", key="register_email")
+        email_taken = False
+        if register_email:
+            with open('DATA/users.txt', 'r') as f:
+                users = f.readlines()
+            email_taken = any(user.strip().split(',')[1] == register_email for user in users)
+            if email_taken:
+                st.error('Email already registered.')
+        birthdate = st.date_input(
+            "Birthdate",
+            key="register_birthdate",
+            min_value=date(1900, 1, 1),
+            max_value=date.today(),
+            value=date(2000, 1, 1)
+        )
+
+        age = None
+        if birthdate:
+            today = date.today()
+            age = today.year - birthdate.year - ((today.month, today.day) < (birthdate.month, birthdate.day))
+            if age < 13:
+                st.error("You must be at least 13 years old to register.")
+        col1, col2 = st.columns(2)
+        with col1:
+            register_password = st.text_input("New Password", type="password",
+                                            key="register_password_input",
+                                            value=st.session_state['register_password'])
+            if register_password and len(register_password) < 8:
+                st.warning("Password should be at least 8 characters.")
+            if register_password and len(register_password) > 256:
+                st.error("Password too long. Must be 256 characters or less.")
+
+        with col2:
+            st.write("")
+            st.write("")
+            if st.button("Generate Strong Password"):
+                chars = string.ascii_letters + string.digits + '!@#$%^&*'
+                while True:
+                    generated = ''.join(random.choices(chars, k=12))
+                    if (any(c.isupper() for c in generated) and
+                        any(c.islower() for c in generated) and
+                        any(c.isdigit() for c in generated) and
+                        any(c in '!@#$%^&*' for c in generated)):
+                        break
+                st.session_state['register_password'] = generated
+                st.rerun()
+
+        if st.session_state['register_password']:
+            st.info(f"Generated password: `{st.session_state['register_password']}` — copy and paste it into the field above!")
+
+        confirm_password = st.text_input("Confirm Password", type="password", key="confirm_password")
+
+        # Live password match check
+        if confirm_password and register_password:
+            if register_password.strip() == confirm_password.strip():
+                st.success("Passwords match!")
+            else:
+                st.error("Passwords do not match.")
+
+        # Password strength check
+        if register_password:
+            strength = check_password_strength(register_password)
+            if strength == 'Weak':
+                st.error(f'Password strength: {strength} — must be Strong to register.')
+            elif strength == 'Medium':
+                st.warning(f'Password strength: {strength} — must be Strong to register.')
+            else:
+                st.success(f'Password strength: {strength}')
+
+       
+        
+
+
+        if st.button("Register"):
+            password_to_use = register_password.strip() if register_password else ""
+            confirm_to_use = confirm_password.strip() if confirm_password else ""
+
+            if not register_username or not register_email or not password_to_use:
+                st.error('Please fill in all fields.')
+            elif len(register_username) < 8:
+                st.error('Username must be at least 8 characters.')
+            elif len(password_to_use) < 8:
+                st.error('Password must be at least 8 characters.')
+            elif len(password_to_use) > 256:
+                st.error('Password too long. Please use a password with 256 characters or less.')
+            elif password_to_use != confirm_to_use:
+                st.error("Passwords do not match.")
+            elif check_password_strength(password_to_use) != 'Strong':
+                st.error('Password must be Strong to register.')
+            elif get_user(conn, register_username):
+                st.error('Username already taken.')
+            elif email_taken:
+                st.error('Email already registered.')
+            elif birthdate and age < 13:
+                st.error('You must be at least 13 years old to register.')
+            else:
+                # ✅ Hash the password ONCE here
+                hashed_password = generate_hash(password_to_use)
+
+                # ✅ Store in pending_user (DO NOT save to DB yet)
+                st.session_state['pending_user'] = {
+                    'username': register_username,
+                    'email': register_email,
+                    'password': hashed_password  # already hashed
+                }
+                st.session_state['register_password'] = ''
+                # ✅ Redirect to terms — registration completes only after acceptance
+                st.switch_page("pages/terms.py")
 
 with tab_admin:
     if not st.session_state['admin_logged_in']:
