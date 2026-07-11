@@ -34,11 +34,23 @@ if not pending:
 
 
 # -----------------------------
-# Terms and conditions
+# Page header
 # -----------------------------
 st.title("Terms of Agreement")
 st.caption("Last updated: July 2, 2026")
 
+# -----------------------------
+# Show summary of pending registration
+# -----------------------------
+with st.expander("📋 Your registration details", expanded=False):
+    st.write(f"**Username:** {pending['username']}")
+    st.write(f"**Email:** {pending['email']}")
+    st.write("**Password:** ●●●●●●●●●● (hidden for security)")
+    st.caption("Click '✏️ Edit Details' below if you need to make changes.")
+
+# -----------------------------
+# Terms content
+# -----------------------------
 terms_text = """
 ### 1. Acceptance of Terms
 By creating an account and using this application ("the Service"), you agree to be bound by these Terms of Agreement ("Terms"). If you do not agree to these Terms, you must not register for or use the Service.
@@ -91,13 +103,14 @@ agree = st.checkbox(
     key="terms_agreement_checkbox"
 )
 
-col1, col2 = st.columns(2)
+# -----------------------------
+# Action buttons: Accept / Edit / Decline
+# -----------------------------
+col1, col2, col3 = st.columns(3)
 
-# -----------------------------
-# Accept terms
-# -----------------------------
+# ---------- Accept ----------
 with col1:
-    if st.button("I Agree", type="primary", disabled=not agree, key="accept_terms_button"):
+    if st.button("✅ I Agree", type="primary", disabled=not agree, key="accept_terms_button"):
         pending = st.session_state.get("pending_user")
 
         if not pending:
@@ -147,12 +160,11 @@ with col1:
         st.switch_page("Home.py")
 
 
-# -----------------------------
-# Decline terms
-# -----------------------------
+# ---------- Edit Details ----------
+
 with col2:
-    if st.button("Decline", key="decline_terms_button"):
-        # Do not save anything to the database or users.txt
+    if st.button("❌ Decline", key="decline_terms_button"):
+        # Discard pending registration completely
         st.session_state["pending_user"] = None
         st.session_state["registered"] = False
         st.session_state["terms_accepted"] = False
@@ -161,7 +173,24 @@ with col2:
         st.session_state.pop("register_password_input", None)
         st.session_state.pop("confirm_password", None)
         st.session_state.pop("terms_agreement_checkbox", None)
+        st.session_state.pop("editing_registration", None)
 
         st.warning("Registration cancelled. You must accept the terms to create an account.")
         time.sleep(1.5)
+        st.switch_page("Home.py")
+
+with col3:
+    if st.button("✏️ Edit Details", key="edit_details_button"):
+        # Keep pending_user data so it can be pre-filled on Home.py
+        # Set a flag to indicate the user wants to edit their info
+        st.session_state["editing_registration"] = True
+
+        # Clear the password field so user re-enters it (for security)
+        st.session_state["register_password"] = ""
+        st.session_state.pop("register_password_input", None)
+        st.session_state.pop("confirm_password", None)
+        st.session_state.pop("terms_agreement_checkbox", None)
+
+        st.info("Redirecting you back to update your details...")
+        time.sleep(1)
         st.switch_page("Home.py")

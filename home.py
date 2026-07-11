@@ -17,6 +17,9 @@ st.title("Welcome to the home page 🏠")
 conn = get_connection()
 migrate_add_columns(conn)
 
+# ==========================================
+# Session state initialization
+# ==========================================
 if 'logged_in' not in st.session_state:
     st.session_state['logged_in'] = False
 
@@ -116,26 +119,58 @@ with tab_login:
 # REGISTER TAB
 # ==========================================
 with tab_register:
-    register_username = st.text_input("New Username", key="register_username")
+    # ✅ Check if user is coming back to edit their details
+    editing = st.session_state.get("editing_registration", False)
+    pending = st.session_state.get("pending_user")
+
+    # Pre-fill values if editing
+    prefill_username = pending["username"] if editing and pending else ""
+    prefill_email = pending["email"] if editing and pending else ""
+
+    if editing:
+        st.info("✏️ Editing your registration details. Update the fields and click Register again to review the terms.")
+        # Clear the flag so it doesn't stay in edit mode forever
+        st.session_state["editing_registration"] = False
+
+    # ---------- Username ----------
+    register_username = st.text_input(
+        "New Username",
+        value=prefill_username,
+        key="register_username"
+    )
     if register_username and get_user(conn, register_username):
-        st.error('Username already taken.')
+        # Skip "taken" error if it's the same username the user is editing
+        if not (pending and register_username == pending.get("username")):
+            st.error('Username already taken.')
     if register_username and len(register_username) < 8:
         st.warning("Username should be at least 8 characters.")
 
-    register_email = st.text_input("New Email", key="register_email")
+    # ---------- Email ----------
+    register_email = st.text_input(
+        "New Email",
+        value=prefill_email,
+        key="register_email"
+    )
     email_taken = False
     if register_email:
         with open('DATA/users.txt', 'r') as f:
             users = f.readlines()
         email_taken = any(user.strip().split(',')[1] == register_email for user in users)
+        # Skip "taken" error if it's the same email the user is editing
+        if email_taken and pending and register_email == pending.get("email"):
+            email_taken = False
         if email_taken:
             st.error('Email already registered.')
 
+    # ---------- Password ----------
     col1, col2 = st.columns(2)
     with col1:
-        register_password = st.text_input("New Password", type="password",
-                                        key="register_password_input",
-                                        value=st.session_state['register_password'])
+        register_password = st.text_input(
+            "New Password",
+            type="password",
+            key="register_password_input",
+            value=st.session_state['register_password']
+        )
         if register_password and len(register_password) < 8:
             st.warning("Password should be at least 8 characters.")
         if register_password and len(register_password) > 256:
@@ -159,6 +194,7 @@ with tab_register:
     if st.session_state['register_password']:
         st.info(f"Generated password: `{st.session_state['register_password']}` — copy and paste it into the field above!")
 
+    # ---------- Confirm Password ----------
     confirm_password = st.text_input("Confirm Password", type="password", key="confirm_password")
 
     # Live password match check
@@ -178,8 +214,27 @@ with tab_register:
         else:
             st.success(f'Password strength: {strength}')
 
-    # ✅ Birthdate input — Day / Month / Year dropdowns (no default selection)
+    if editing:
+        st.caption("🔒 Please re-enter your password for security.")
+
+    # ---------- Birthdate (Day / Month / Year dropdowns) ----------
     st.write("**Birthdate**")
+
+    # ✅ Pre-fill birthdate from pending_user if editing
+    prefill_day = None
+    prefill_month_name = None
+    prefill_year = None
+
+    if editing and pending and pending.get("birthdate"):
+        try:
+            saved_date = date.fromisoformat(pending["birthdate"])
+            prefill_day = saved_date.day
+            prefill_year = saved_date.year
+            month_names = ["January", "February", "March", "April", "May", "June",
+                           "July", "August", "September", "October", "November", "December"]
+            prefill_month_name = month_names[saved_date.month - 1]
+        except (ValueError, TypeError):
+            pass
 
     col_day, col_month, col_year = st.columns(3)
 
@@ -190,26 +245,35 @@ with tab_register:
     }
 
     with col_day:
+        day_options = [None] + list(range(1, 32))
+        day_index = day_options.index(prefill_day) if prefill_day in day_options else 0
         day = st.selectbox(
             "Day",
-            options=[None] + list(range(1, 32)),
+            options=day_options,
+            index=day_index,
             format_func=lambda x: "Select" if x is None else str(x),
             key="birth_day"
         )
 
     with col_month:
+        month_options = [None] + list(months.keys())
+        month_index = month_options.index(prefill_month_name) if prefill_month_name in month_options else 0
         month_name = st.selectbox(
             "Month",
-            options=[None] + list(months.keys()),
+            options=month_options,
+            index=month_index,
             format_func=lambda x: "Select" if x is None else x,
             key="birth_month"
         )
 
     with col_year:
         current_year = date.today().year
+        year_options = [None] + list(range(current_year, 1899, -1))
+        year_index = year_options.index(prefill_year) if prefill_year in year_options else 0
         year = st.selectbox(
             "Year",
-            options=[None] + list(range(current_year, 1899, -1)),
+            options=year_options,
+            index=year_index,
             format_func=lambda x: "Select" if x is None else str(x),
             key="birth_year"
         )
@@ -230,12 +294,27 @@ with tab_register:
             st.error("Invalid date selected (e.g., Feb 30). Please choose a valid date.")
             birthdate = None
 
-    # ==========================================
-    # REGISTER BUTTON
-    # ==========================================
+    # ---------- Register Button ----------
     if st.button("Register"):
         password_to_use = register_password.strip() if register_password else ""
         confirm_to_use = confirm_password.strip() if confirm_password else ""
+
+        # Re-check username availability (ignore if editing same username)
+        username_taken = False
+        if get_user(conn, register_username):
+            if not (pending and register_username == pending.get("username")):
+                username_taken = True
+
+        # Re-check email availability (ignore if editing same email)
+        email_conflict = False
+        try:
+            with open('DATA/users.txt', 'r') as f:
+                users = f.readlines()
+            email_conflict = any(user.strip().split(',')[1] == register_email for user in users)
+            if email_conflict and pending and register_email == pending.get("email"):
+                email_conflict = False
+        except FileNotFoundError:
+            email_conflict = False
 
         if not register_username or not register_email or not password_to_use:
             st.error('Please fill in all fields.')
@@ -249,9 +328,9 @@ with tab_register:
             st.error("Passwords do not match.")
         elif check_password_strength(password_to_use) != 'Strong':
             st.error('Password must be Strong to register.')
-        elif get_user(conn, register_username):
+        elif username_taken:
             st.error('Username already taken.')
-        elif email_taken:
+        elif email_conflict:
             st.error('Email already registered.')
         elif not birthdate:
             st.error('Please select your birthdate.')
@@ -265,7 +344,8 @@ with tab_register:
             st.session_state['pending_user'] = {
                 'username': register_username,
                 'email': register_email,
-                'password': hashed_password
+                'password': hashed_password,
+                'birthdate': birthdate.isoformat()  # ✅ Save as ISO string for pre-fill
             }
             st.session_state['register_password'] = ''
             # ✅ Redirect to terms — registration completes only after acceptance

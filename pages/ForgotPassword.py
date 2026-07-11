@@ -17,7 +17,7 @@ if 'from_login' not in st.session_state:
     st.session_state['from_login'] = False
 
 if not st.session_state['from_login']:
-    st.error('Access denied. Please go to the login page first.')
+    st.error('Access denied. Please try to login first.')
     if st.button("Go to Login Page"):
         st.switch_page("home.py")
     st.stop()
