@@ -9,7 +9,7 @@ import plotly.express as px
 from groq import Groq
 import io
 
-client = Groq(api_key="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")
+client = Groq(api_key=st.secrets["GROQ_API_KEY"])
 
 st.set_page_config(
     page_title="Dashboard",

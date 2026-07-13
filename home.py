@@ -162,61 +162,6 @@ with tab_register:
         if email_taken:
             st.error('Email already registered.')
 
-    # ---------- Password ----------
-    col1, col2 = st.columns(2)
-    with col1:
-        register_password = st.text_input(
-            "New Password",
-            type="password",
-            key="register_password_input",
-            value=st.session_state['register_password']
-        )
-        if register_password and len(register_password) < 8:
-            st.warning("Password should be at least 8 characters.")
-        if register_password and len(register_password) > 256:
-            st.error("Password too long. Must be 256 characters or less.")
-
-    with col2:
-        st.write("")
-        st.write("")
-        if st.button("Generate Strong Password"):
-            chars = string.ascii_letters + string.digits + '!@#$%^&*'
-            while True:
-                generated = ''.join(random.choices(chars, k=12))
-                if (any(c.isupper() for c in generated) and
-                    any(c.islower() for c in generated) and
-                    any(c.isdigit() for c in generated) and
-                    any(c in '!@#$%^&*' for c in generated)):
-                    break
-            st.session_state['register_password'] = generated
-            st.rerun()
-
-    if st.session_state['register_password']:
-        st.info(f"Generated password: `{st.session_state['register_password']}` — copy and paste it into the field above!")
-
-    # ---------- Confirm Password ----------
-    confirm_password = st.text_input("Confirm Password", type="password", key="confirm_password")
-
-    # Live password match check
-    if confirm_password and register_password:
-        if register_password.strip() == confirm_password.strip():
-            st.success("Passwords match!")
-        else:
-            st.error("Passwords do not match.")
-
-    # Password strength check
-    if register_password:
-        strength = check_password_strength(register_password)
-        if strength == 'Weak':
-            st.error(f'Password strength: {strength} — must be Strong to register.')
-        elif strength == 'Medium':
-            st.warning(f'Password strength: {strength} — must be Strong to register.')
-        else:
-            st.success(f'Password strength: {strength}')
-
-    if editing:
-        st.caption("🔒 Please re-enter your password for security.")
-
     # ---------- Birthdate (Day / Month / Year dropdowns) ----------
     st.write("**Birthdate**")
 
@@ -293,6 +238,62 @@ with tab_register:
         except ValueError:
             st.error("Invalid date selected (e.g., Feb 30). Please choose a valid date.")
             birthdate = None
+
+    # ---------- Password ----------
+    col1, col2 = st.columns(2)
+    with col1:
+        register_password = st.text_input(
+            "New Password",
+            type="password",
+            key="register_password_input",
+            value=st.session_state['register_password']
+        )
+        if register_password and len(register_password) < 8:
+            st.warning("Password should be at least 8 characters.")
+        if register_password and len(register_password) > 256:
+            st.error("Password too long. Must be 256 characters or less.")
+
+    with col2:
+        st.write("")
+        st.write("")
+        if st.button("Generate Strong Password"):
+            chars = string.ascii_letters + string.digits + '!@#$%^&*'
+            while True:
+                generated = ''.join(random.choices(chars, k=12))
+                if (any(c.isupper() for c in generated) and
+                    any(c.islower() for c in generated) and
+                    any(c.isdigit() for c in generated) and
+                    any(c in '!@#$%^&*' for c in generated)):
+                    break
+            st.session_state['register_password'] = generated
+            st.rerun()
+
+    if st.session_state['register_password']:
+        st.info(f"Generated password: `{st.session_state['register_password']}` — copy and paste it into the field above!")
+
+    # ---------- Confirm Password ----------
+    confirm_password = st.text_input("Confirm Password", type="password", key="confirm_password")
+
+    # Live password match check
+    if confirm_password and register_password:
+        if register_password.strip() == confirm_password.strip():
+            st.success("Passwords match!")
+        else:
+            st.error("Passwords do not match.")
+
+    # Password strength check
+    if register_password:
+        strength = check_password_strength(register_password)
+        if strength == 'Weak':
+            st.error(f'Password strength: {strength} — must be Strong to register.')
+        elif strength == 'Medium':
+            st.warning(f'Password strength: {strength} — must be Strong to register.')
+        else:
+            st.success(f'Password strength: {strength}')
+
+    if editing:
+        st.caption("🔒 Please re-enter your password for security.")
+
 
     # ---------- Register Button ----------
     if st.button("Register"):
