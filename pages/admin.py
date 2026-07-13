@@ -46,7 +46,7 @@ st.divider()
 tab_users, tab_attempts, tab_inactive, tab_cyber, tab_tickets, tab_metadata = st.tabs([
     "👥 All Users",
     "🔒 Login Attempts",
-    "💤 Inactive Users",
+    "💤 Inactive/ Active Users",
     "🛡️ Cyber Incidents",
     "🎫 IT Tickets",
     "📊 Metadata"
@@ -114,7 +114,7 @@ with tab_attempts:
         st.dataframe(pd.DataFrame(data), use_container_width=True)
 
 with tab_inactive:
-    st.subheader("Inactive Users (Offline if 3+ days)")
+    st.subheader("Inactive/ Active Users (Offline if 3+ days)")
     users = get_all_users(conn)
     if not users:
         st.info('No users found.')

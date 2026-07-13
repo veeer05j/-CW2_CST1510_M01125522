@@ -2,15 +2,13 @@ import streamlit as st
 import time
 from app_model.users import add_user
 from app_model.db import get_connection
+from otp import send_system_email
 
 
 st.set_page_config(page_title="Terms of Agreement", page_icon="📄")
 
 conn = get_connection()
 
-# -----------------------------
-# Session-state initialization
-# -----------------------------
 if "registered" not in st.session_state:
     st.session_state["registered"] = False
 
@@ -108,57 +106,72 @@ agree = st.checkbox(
 # -----------------------------
 col1, col2, col3 = st.columns(3)
 
-# ---------- Accept ----------
+
+# --- START OF "I AGREE" BUTTON BLOCK ---
 with col1:
+    # The button only becomes clickable if the 'agree' checkbox is checked
     if st.button("✅ I Agree", type="primary", disabled=not agree, key="accept_terms_button"):
+        
+        # 1. Retrieve the temporary registration data from session state
         pending = st.session_state.get("pending_user")
 
         if not pending:
-            st.error("Your registration session has expired.")
+            st.error("Your registration session has expired. Please start the registration again.")
             st.stop()
 
+        # 2. Extract and clean the user data
         username = pending["username"].strip()
         email = pending["email"].strip()
         stored_hash = pending["password"]
-
-        # If bcrypt returned bytes, convert them to a normal string
-        if isinstance(stored_hash, bytes):
-            stored_hash = stored_hash.decode("utf-8")
-
-        # Safety check to prevent storing an invalid password value
-        if not stored_hash.startswith(("$2a$", "$2b$", "$2y$")):
-            st.error("Invalid password hash. Please register again.")
-            st.session_state["pending_user"] = None
-            st.stop()
-
         try:
-            # Password is already hashed in Home.py — save as-is
+            # 3. SAVE USER TO DATABASE AND TEXT FILE
+            # Save to SQLite database
             add_user(conn, username, email, stored_hash)
 
+            # Save to backup text file (DATA/users.txt)
             with open("DATA/users.txt", "a", encoding="utf-8") as file:
                 file.write(f"{username},{email},{stored_hash}\n")
 
-        except Exception:
+            
+            email_subject = "Welcome to the System! 🚀"
+            email_body = f"""
+Hello {username},
+
+Welcome! Your account has been successfully created in our system.
+
+You can now log in to your dashboard to access all features. 
+If you have any issues, please contact the system administrator on {st.secrets['EMAIL_USER']}.
+
+Best regards,
+System Admin Team
+            """
+            
+            # This calls the secure function using st.secrets
+            send_system_email(email, email_subject, email_body)
+
+        except Exception as e:
+            # If database saving fails (e.g. duplicate username/email)
             st.error("Registration could not be completed. The username or email may already exist.")
             st.stop()
 
-        # Registration completes only after accepting the terms
+        # 5. UPDATE SESSION STATE FOR SUCCESSFUL REGISTRATION
         st.session_state["registered"] = True
         st.session_state["terms_accepted"] = True
         st.session_state["username"] = username
 
-        # Clear temporary registration data
+        # 6. CLEAN UP TEMPORARY DATA
+        # Clear sensitive registration data from memory
         st.session_state["pending_user"] = None
         st.session_state["register_password"] = ""
-
         st.session_state.pop("register_password_input", None)
         st.session_state.pop("confirm_password", None)
         st.session_state.pop("terms_agreement_checkbox", None)
 
-        st.success("Registration successful! Please log in to access the dashboard.")
+        # 7. SUCCESS MESSAGE AND REDIRECT
+        st.success(f"Registration successful! A welcome email has been sent to {email}.")
         time.sleep(1.5)
         st.switch_page("Home.py")
-
+# --- END OF "I AGREE" BUTTON BLOCK ---
 
 # ---------- Edit Details ----------
 
