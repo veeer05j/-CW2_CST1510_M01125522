@@ -1,9 +1,3 @@
-# CST1510 Coursework - Integrated Security & Analytics Dashboard
-**Student Name:** [Your Name Here]
-**Student ID:** M01125522
-**Institution:** Middlesex University Mauritius
-
----
 
 
 ## 3. Setup and Installation
