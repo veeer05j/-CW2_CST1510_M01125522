@@ -138,6 +138,7 @@ with tab_inactive:
         st.dataframe(pd.DataFrame(data), use_container_width=True)
 
 with tab_cyber:
+    cyber = False
     st.subheader("🛡️ Manage Cyber Incidents")
     cyber_df = pd.read_csv('DATA/cyber_incidents.csv')
     st.dataframe(cyber_df, use_container_width=True)
@@ -153,7 +154,7 @@ with tab_cyber:
                 cyber_delete_id = int(cyber_delete_id)
             except ValueError:
                 st.error("Incident ID must be a whole number, not a decimal or text.")
-                st.stop()
+                cyber = True
             if cyber_delete_id not in cyber_df['incident_id'].values:
                 st.error(f"Incident ID {cyber_delete_id} not found.")
             else:
@@ -180,7 +181,7 @@ with tab_cyber:
                 cyber_update_id = int(cyber_update_id)
             except ValueError:
                 st.error("Incident ID must be a whole number, not a decimal or text.")
-                st.stop()
+                cyber = True
             if cyber_update_id not in cyber_df['incident_id'].values:
                 st.error(f"Incident ID {cyber_update_id} not found.")
             else:
@@ -215,19 +216,19 @@ with tab_cyber:
                 datetime.strptime(new_timestamp, '%Y-%m-%d %H:%M:%S')
             except ValueError:
                 st.error("Invalid timestamp format. Use YYYY-MM-DD HH:MM:SS (e.g. 2024-01-15 10:30:00)")
-                st.stop()
+                cyber = True
             valid_severities = [s.lower() for s in cyber_df['severity'].unique()]
             if new_severity_add.lower() not in valid_severities:
                 st.error(f"Invalid severity. Choose from: {', '.join(cyber_df['severity'].unique())}")
-                st.stop()
+                cyber = True
             valid_categories = [c.lower() for c in cyber_df['category'].unique()]
             if new_category_add.lower() not in valid_categories:
                 st.error(f"Invalid category. Choose from: {', '.join(cyber_df['category'].unique())}")
-                st.stop()
+                cyber = True
             valid_statuses = [s.lower() for s in cyber_df['status'].unique()]
             if new_status_add.lower() not in valid_statuses:
                 st.error(f"Invalid status. Choose from: {', '.join(cyber_df['status'].unique())}")
-                st.stop()
+                cyber = True
             new_id = int(cyber_df['incident_id'].max()) + 1
             new_row = {
                 'incident_id': new_id,
@@ -243,6 +244,7 @@ with tab_cyber:
             st.rerun()
 
 with tab_tickets:
+    tickets = False
     st.subheader("🎫 Manage IT Tickets")
     tickets_df = pd.read_csv('DATA/it_tickets.csv')
     st.dataframe(tickets_df, use_container_width=True)
@@ -258,7 +260,7 @@ with tab_tickets:
                 tickets_delete_id = int(tickets_delete_id)
             except ValueError:
                 st.error("Ticket ID must be a whole number, not a decimal or text.")
-                st.stop()
+                tickets = True
             if tickets_delete_id not in tickets_df['ticket_id'].values:
                 st.error(f"Ticket ID {tickets_delete_id} not found.")
             else:
@@ -284,7 +286,7 @@ with tab_tickets:
                 tickets_update_id = int(tickets_update_id)
             except ValueError:
                 st.error("Ticket ID must be a whole number, not a decimal or text.")
-                st.stop()
+                tickets = True
             if tickets_update_id not in tickets_df['ticket_id'].values:
                 st.error(f"Ticket ID {tickets_update_id} not found.")
             else:
@@ -293,10 +295,10 @@ with tab_tickets:
                         new_resolution = int(new_resolution)
                         if new_resolution < 0:
                             st.error("Resolution time cannot be negative.")
-                            st.stop()
+                            tickets = True
                     except ValueError:
                         st.error("Resolution time must be a whole number, not a decimal or text.")
-                        st.stop()
+                        tickets = True
                     tickets_df.loc[tickets_df['ticket_id'] == tickets_update_id, 'resolution_time_hours'] = new_resolution
                 tickets_df.loc[tickets_df['ticket_id'] == tickets_update_id, 'priority'] = new_priority
                 tickets_df.loc[tickets_df['ticket_id'] == tickets_update_id, 'status'] = new_status
@@ -323,23 +325,23 @@ with tab_tickets:
                 datetime.strptime(new_created_at, '%Y-%m-%d %H:%M:%S')
             except ValueError:
                 st.error("Invalid date format. Use YYYY-MM-DD HH:MM:SS (e.g. 2024-01-15 10:30:00)")
-                st.stop()
+                tickets = True
             try:
                 new_resolution_add = int(new_resolution_add)
                 if new_resolution_add < 0:
                     st.error("Resolution time cannot be negative.")
-                    st.stop()
+                    tickets = True
             except ValueError:
                 st.error("Resolution time must be a whole number, not a decimal or text.")
-                st.stop()
+                tickets = True
             valid_priorities = [p.lower() for p in tickets_df['priority'].unique()]
             if new_priority_add.lower() not in valid_priorities:
                 st.error(f"Invalid priority. Choose from: {', '.join(tickets_df['priority'].unique())}")
-                st.stop()
+                tickets = True
             valid_statuses = [s.lower() for s in tickets_df['status'].unique()]
             if new_status_add.lower() not in valid_statuses:
                 st.error(f"Invalid status. Choose from: {', '.join(tickets_df['status'].unique())}")
-                st.stop()
+                tickets = True
             new_id = int(tickets_df['ticket_id'].max()) + 1
             new_row = {
                 'ticket_id': new_id,
@@ -356,6 +358,7 @@ with tab_tickets:
             st.rerun()
 
 with tab_metadata:
+    meta = False
     st.subheader("📊 Manage Metadata")
     metadata_df = pd.read_csv('DATA/datasets_metadata.csv')
     st.dataframe(metadata_df, use_container_width=True)
@@ -371,7 +374,7 @@ with tab_metadata:
                 metadata_delete_id = int(metadata_delete_id)
             except ValueError:
                 st.error("Dataset ID must be a whole number, not a decimal or text.")
-                st.stop()
+                meta = True
             if metadata_delete_id not in metadata_df['dataset_id'].values:
                 st.error(f"Dataset ID {metadata_delete_id} not found.")
             else:
@@ -398,7 +401,7 @@ with tab_metadata:
                 metadata_update_id = int(metadata_update_id)
             except ValueError:
                 st.error("Dataset ID must be a whole number, not a decimal or text.")
-                st.stop()
+                meta = True
             if metadata_update_id not in metadata_df['dataset_id'].values:
                 st.error(f"Dataset ID {metadata_update_id} not found.")
             else:
@@ -407,20 +410,20 @@ with tab_metadata:
                         new_rows_update = int(new_rows_update)
                         if new_rows_update <= 0:
                             st.error("Rows must be greater than 0.")
-                            st.stop()
+                            meta = True
                     except ValueError:
                         st.error("Rows must be a whole number, not a decimal or text.")
-                        st.stop()
+                        meta = True
                     metadata_df.loc[metadata_df['dataset_id'] == metadata_update_id, 'rows'] = new_rows_update
                 if new_columns_update:
                     try:
                         new_columns_update = int(new_columns_update)
                         if new_columns_update <= 0:
                             st.error("Columns must be greater than 0.")
-                            st.stop()
+                            meta = True
                     except ValueError:
                         st.error("Columns must be a whole number, not a decimal or text.")
-                        st.stop()
+                        meta = True
                     metadata_df.loc[metadata_df['dataset_id'] == metadata_update_id, 'columns'] = new_columns_update
                 if new_name_update:
                     metadata_df.loc[metadata_df['dataset_id'] == metadata_update_id, 'name'] = new_name_update
@@ -448,26 +451,26 @@ with tab_metadata:
                 datetime.strptime(new_upload_date, '%Y-%m-%d')
             except ValueError:
                 st.error("Invalid date format. Use YYYY-MM-DD (e.g. 2024-01-15)")
-                st.stop()
+                meta = True
             try:
                 new_rows_add = int(new_rows_add)
                 if new_rows_add <= 0:
                     st.error("Rows must be greater than 0.")
-                    st.stop()
+                    meta = True
             except ValueError:
                 st.error("Rows must be a whole number, not a decimal or text.")
-                st.stop()
+                meta = True
             try:
                 new_columns_add = int(new_columns_add)
                 if new_columns_add <= 0:
                     st.error("Columns must be greater than 0.")
-                    st.stop()
+                    meta = True
             except ValueError:
                 st.error("Columns must be a whole number, not a decimal or text.")
-                st.stop()
+                meta = True
             if metadata_df['name'].str.lower().eq(new_name_add.lower()).any():
                 st.error(f"Dataset name '{new_name_add}' already exists.")
-                st.stop()
+                meta = True
             new_id = int(metadata_df['dataset_id'].max()) + 1
             new_row = {
                 'dataset_id': new_id,
