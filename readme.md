@@ -46,7 +46,7 @@ EMAIL_PASS = "your_gmail_app_password_here"
 
 # how to get the Groq api key
 
-1. Create a groq account
+1. Create a Groq account
 2. go on this page https://console.groq.com/keys after logging in
 3. Click on create api key 
 4. name the project and copy the api key
