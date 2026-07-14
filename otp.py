@@ -4,16 +4,16 @@ import time
 import streamlit as st
 from email.message import EmailMessage
 
-# This dictionary stores OTPs in memory while the app is running
+
 store_otp = {}
 
-def get_email_from_name(name):
+def get_email_fromname(name):
     """Fetches user email from the text database"""
     try:
         with open('DATA/users.txt', 'r', encoding="utf-8") as f:
             users = f.readlines()
         for user in users:
-            # Splitting by comma: username, email, password_hash
+            
             parts = user.strip().split(',')
             if len(parts) >= 2:
                 user_name, user_email = parts[0], parts[1]
@@ -25,14 +25,13 @@ def get_email_from_name(name):
 
 def send_otp(name):
     """Generates and sends a 6-digit OTP for password reset"""
-    email = get_email_from_name(name)
+    email = get_email_fromname(name)
     if not email:
         return None
     
-    # 1. Generate 6-digit OTP
+   
     otp = "".join([str(random.randint(0, 9)) for _ in range(6)])
-    
-    # 2. Store OTP with a 5-minute (300 seconds) expiry
+
     store_otp[email] = {
         "otp": otp,
         "expiry": time.time() + 300
@@ -56,7 +55,7 @@ def send_otp(name):
 
 def verify_otp(name, usergiven_otp):
     """Checks if the provided OTP is valid and not expired"""
-    email = get_email_from_name(name)
+    email = get_email_fromname(name)
     record = store_otp.get(email)
 
     if not record:
@@ -67,7 +66,7 @@ def verify_otp(name, usergiven_otp):
     if usergiven_otp != record['otp']:
         return False
 
-    del store_otp[email] # Delete after successful use
+    del store_otp[email] 
     return True
 
 def send_system_email(email, subject, body):

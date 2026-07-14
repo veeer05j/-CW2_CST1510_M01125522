@@ -12,12 +12,13 @@ last_login = {}
 
 
 
-
+#if the user doesnt want to enter their own password, this function will generate a strong password for them
 def generate_password():
     import string
     chars = string.ascii_letters + string.digits + '!@#$%^&*'
     return ''.join(random.choices(chars, k=12))
-
+#registering a new user and if they successfully register, their information will be stored in the database 
+#and they will be sent an email confirming that
 def register_user(conn):
     while True:
         name = input('Enter your name: > ')
@@ -31,6 +32,7 @@ def register_user(conn):
         with open('DATA/users.txt', 'r') as f:
             users = f.readlines()
         taken = any(user.strip().split(',')[1] == email for user in users)
+        #if the email is already registered, the user will be asked to use another email
         if taken:
             print('Email already registered, please use another one.')
         else:
@@ -43,6 +45,8 @@ def register_user(conn):
             if len(password) > 256:
                 print('Password too long. Please use a password with 256 characters or less.')
                 continue
+            #it will check the strength of the password and if it is not strong,
+            #  the user will be asked to enter a new password until the password is not strong.
             strength = check_password_strength(password)
             print(f'Password strength: {strength}')
             if strength != 'Strong':
@@ -57,11 +61,11 @@ def register_user(conn):
             break
         else:
             print('Invalid choice, please enter 1 or 2.')
-
+# the password will be hashed so noone can access it apart from the user
     hash_password = generate_hash(password)
     add_user(conn, name, email, hash_password)
     print('User successfully registered!')
-
+#if the user when logging in does not remember their password, they can reset it by entering their name and then they will be sent an OTP to verify their identity
 def forgot_password(name=None):
     if name is None:
         name = input('Enter your name: > ')
@@ -111,7 +115,7 @@ def forgot_password(name=None):
         print('Password reset successful!')
     else:
         print('Incorrect or expired OTP.')
-
+# if the user enters the wrong password or wrong username too many times, their account will be locked for 10 minutes
 def login_user(conn):
     total_wrong_name_attempts = 0
     while True:
@@ -176,7 +180,7 @@ def login_user(conn):
                     return False
                 else:
                     print('Invalid choice, please enter 1 or 2.')
-
+#credentials for admin who can control and view everything
 ADMIN_USERNAME = 'admin'
 ADMIN_PASSWORD = 'Admin@1234'
 
@@ -204,7 +208,7 @@ def admin_login():
             continue
         print('Admin login successful!')
         return True
-
+#it gets the status of a user where he is online or offline based on the last time they logged in
 def admin_get_user_status(user_name):
     if user_name in last_login:
         days_inactive = (datetime.now() - last_login[user_name]).days
@@ -212,7 +216,7 @@ def admin_get_user_status(user_name):
             return 'Offline'
         return 'Online'
     return 'Offline'
-
+#he can see all the users, their email, status and how many times they have tried to log in
 def admin_view_all_users(conn):
     users = get_all_users(conn)
     if not users:
@@ -225,7 +229,7 @@ def admin_view_all_users(conn):
         attempts = login_attempts.get(user_name, (0,))[0]
         status = admin_get_user_status(user_name)
         print(f'{id:<5} {user_name:<20} {user_email:<30} {status:<10} {attempts:<15}')
-
+# he can delete a user.
 def admin_delete_user(conn):
     admin_view_all_users(conn)
     name = input('\nEnter username to delete: > ')
@@ -241,7 +245,7 @@ def admin_delete_user(conn):
         print(f'User "{name}" deleted successfully.')
     else:
         print('Deletion cancelled.')
-
+#he can view the login attempts of all users and if they are locked or not
 def admin_view_login_attempts(conn):
     users = get_all_users(conn)
     if not users:
@@ -258,7 +262,7 @@ def admin_view_login_attempts(conn):
             attempts = 0
             locked = 'No'
         print(f'{user_name:<20} {attempts:<20} {locked:<10}')
-
+#if a user has not logged in for 3 days, they will be considered offline and the admin can view them in this function
 def admin_view_inactive_users(conn):
     users = get_all_users(conn)
     print(f'\n{"Username":<20} {"Last Login":<25} {"Status":<10}')
@@ -274,7 +278,7 @@ def admin_view_inactive_users(conn):
             last_str = 'Never'
             status = 'Offline'
         print(f'{user_name:<20} {last_str:<25} {status:<10}')
-
+#the admin panel where the admin can choose what they want to do
 def admin_panel(conn):
     if not admin_login():
         return
@@ -301,7 +305,7 @@ def admin_panel(conn):
             print('Invalid choice, please enter 1-5.')
 
 
-
+#for the user to choose whether they want to register, log in, access the admin panel or exit the program
 def main():
     conn = get_connection() 
     try:

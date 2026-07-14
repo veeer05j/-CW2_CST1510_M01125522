@@ -2,6 +2,13 @@
 
 ## 3. Setup and Installation
 
+1. **Create a virtual environment:**
+   python -m venv venv
+
+2. **Activate the environment:**
+   - Windows: venv\Scripts\activate
+   - Mac/Linux: source venv/bin/activate
+   
 ### Requirements
 - Python 3.10 or higher.
 - A valid Groq API Key.

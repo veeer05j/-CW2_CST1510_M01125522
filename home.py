@@ -53,6 +53,7 @@ with tab_login:
     current_user_locked = False
 
     if st.button("Log in"):
+        #check if the user is currently locked out
         if st.session_state['username_locked_until']:
             remaining = st.session_state['username_locked_until'] - time.time()
             if remaining > 0:
@@ -60,12 +61,12 @@ with tab_login:
                 st.error(f'Too many failed attempts. Try again in {mins} min {secs} sec.')
                 current_user_locked = True
             else:
-                # RESET BOTH SESSION AND DB ON TIMEOUT
+                #after session lockout time has passed, reset the lockout state
                 st.session_state['username_locked_until'] = None
                 st.session_state['username_attempts'] = 0
                 if login_username:
                     setfailed_attempts(conn, login_username, 0, 0)
-
+# ask the user to enter both username and password if they are not locked out
         if not current_user_locked:
             if not login_username or not login_password:
                 st.error('Please enter both username and password.')
@@ -84,7 +85,7 @@ with tab_login:
                     id, user_name, user_hash, user_email, *_ = user
 
                     if is_valid_hash(login_password, user_hash):
-                        # RESET BOTH SESSION AND DB ON SUCCESSFUL LOGIN
+                       #after login reset failed attempts to 0
                         st.session_state['username_attempts'] = 0
                         st.session_state['username_locked_until'] = None
                         setfailed_attempts(conn, user_name, 0, 0)
@@ -99,7 +100,7 @@ with tab_login:
                         
                         if st.session_state['username_attempts'] >= 3:
                             st.session_state['username_locked_until'] = time.time() + 600
-                            # SYNC DB TO LOCKED STATE
+                            #sync database  to locked state
                             setfailed_attempts(conn, user_name, 3, time.time() + 600)
                             
                             subject = "⚠️ Security Alert: Account Locked"
@@ -107,7 +108,7 @@ with tab_login:
                             send_system_email(user_email, subject, body)
                             st.error('Too many failed attempts. Login disabled for 10 minutes. A security email has been sent.')
                         else:
-                            # SYNC DB TO CURRENT FAILED COUNT
+                            # sync database to current failed attempts
                             setfailed_attempts(conn, user_name, st.session_state['username_attempts'], 0)
                             attempts_left = 3 - st.session_state['username_attempts']
                             st.error(f'Incorrect password. {attempts_left} attempt(s) left.')
@@ -117,6 +118,7 @@ with tab_login:
         st.switch_page("pages/ForgotPassword.py")
 
 with tab_register:
+    #if the user wants to edit their registration details during agreeing terms and conditions, prefill the fields with the pending user data
     editing = st.session_state.get("editing_registration", False)
     pending = st.session_state.get("pending_user")
     prefill_username = pending["username"] if editing and pending else ""
@@ -125,14 +127,14 @@ with tab_register:
     if editing:
         st.info("✏️ Editing your registration details. Update the fields and click Register again to review the terms.")
         st.session_state["editing_registration"] = False
-
+#
     register_username = st.text_input("New Username", value=prefill_username, key="register_username")
     if register_username and get_user(conn, register_username):
         if not (pending and register_username == pending.get("username")):
             st.error('Username already taken.')
     if register_username and len(register_username) < 8:
         st.warning("Username should be at least 8 characters.")
-
+#if email already in use then it will ask the user to enter a different email address
     register_email = st.text_input("New Email", value=prefill_email, key="register_email")
     email_taken = False
     if register_email:
@@ -143,7 +145,7 @@ with tab_register:
             email_taken = False
         if email_taken:
             st.error('Email already registered.')
-
+#collects the birthdate of the user and checks if they are at least 13 years old to register
     st.write("**Birthdate**")
     prefill_day, prefill_month_name, prefill_year = None, None, None
     if editing and pending and pending.get("birthdate"):
@@ -153,7 +155,7 @@ with tab_register:
             month_names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
             prefill_month_name = month_names[saved_date.month - 1]
         except: pass
-
+#different months and days are displayed in the dropdown for the user to select their birthdate
     col_day, col_month, col_year = st.columns(3)
     months = {"January": 1, "February": 2, "March": 3, "April": 4, "May": 5, "June": 6, "July": 7, "August": 8, "September": 9, "October": 10, "November": 11, "December": 12}
 
@@ -175,13 +177,14 @@ with tab_register:
 
     birthdate, age = None, None
     if day and month_name and year:
+        #if they are under 13 years old, they will not be able to register and an error message will be displayed
         try:
             birthdate = date(year, months[month_name], day)
             today = date.today()
             age = today.year - birthdate.year - ((today.month, today.day) < (birthdate.month, birthdate.day))
             if age < 13: st.error("You must be at least 13 years old to register.")
         except: st.error("Invalid date selected.")
-
+#ask the user to enter their strong password and confirm it or they can also generate a strong password for them.
     col1, col2 = st.columns(2)
     with col1:
         register_password = st.text_input("New Password", type="password", key="register_password_input", value=st.session_state['register_password'])
@@ -220,12 +223,14 @@ with tab_register:
         elif username_taken: st.error('Taken.')
         elif not birthdate or age < 13: st.error('Age error.')
         else:
+            #hashing the strong password the users entered
             hashed_password = generate_hash(password_to_use)
             st.session_state['pending_user'] = {'username': register_username, 'email': register_email, 'password': hashed_password, 'birthdate': birthdate.isoformat()}
             st.session_state['register_password'] = ''
             st.switch_page("pages/terms.py")
 
 with tab_admin:
+    #lock the admin after 3 wrong attempts
     if not st.session_state['admin_logged_in']:
         st.subheader("🔐 Admin Login")
         admin_is_locked = False
