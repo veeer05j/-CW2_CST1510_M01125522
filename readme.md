@@ -18,7 +18,6 @@
 1. **Extract the ZIP** or clone the repository to your local machine.
 2. **Open a terminal** in the project root folder.
 3. **Install dependencies:**
-   ```bash
    pip install -r requirements.txt
 
 # .streamlit/secrets.toml
@@ -41,3 +40,15 @@ The EMAIL_PASS required in the secrets.toml is a 16-character App Password. Foll
 6.Click Create.
 7.Copy the 16-character code displayed in the yellow box.
 8.Paste this code into the EMAIL_PASS field in your .streamlit/secrets.toml file (remove any spaces).
+7. Copy your email address also into secrets.toml 
+8. Here is the template: EMAIL_USER = "your_test_email@gmail.com"
+EMAIL_PASS = "your_gmail_app_password_here"
+
+# how to get the Groq api key
+
+1. Create a groq account
+2. go on this page https://console.groq.com/keys after logging in
+3. Click on create api key 
+4. name the project and copy the api key
+5. paste the api key 
+6. here is the template:   GROQ_API_KEY = "your_groq_api_key_here"
