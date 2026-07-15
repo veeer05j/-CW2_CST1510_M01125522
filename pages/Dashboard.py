@@ -207,8 +207,8 @@ elif page == "🎫 IT Tickets":
 elif page == "📊 Metadata":
     st.title("📊 Datasets Metadata")
     data = get_all_datasets_metadata(conn)
-    data['upload_date'] = pd.to_datetime(data['upload_date'])
 
+    
     show_all = st.checkbox('Show all data', value=True)
 
     if show_all:
@@ -220,12 +220,12 @@ elif page == "📊 Metadata":
         with col2:
             columns_range = st.slider("Columns Range", 0, int(data['columns'].max()), (0, int(data['columns'].max())))
         with col3:
-            uploader_ = st.slider("Uploaded By", 0, len(data['uploaded_by'].unique()) - 1, 0)
-            
+            uploader_ = st.selectbox("Uploaded By", data['uploaded_by'].unique())
+
         filtered_data = data[
             (data['rows'].between(rows_range[0], rows_range[1])) &
             (data['columns'].between(columns_range[0], columns_range[1]))&
-            (data['uploaded_by'] == data['uploaded_by'].unique()[uploader_])
+            (data['uploaded_by'] == uploader_)
         ]
     col1, col2 = st.columns([1.5, 2])
     with col1:
