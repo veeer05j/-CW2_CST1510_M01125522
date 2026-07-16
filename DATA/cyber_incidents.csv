@@ -1,8 +1,7 @@
 incident_id,timestamp,severity,category,status,description
-1002,2024-03-12 20:00:00.000000,Critical,Misconfiguration,Resolved,Incident 2 description
+1002,2024-03-12 20:00:00.000000,Medium,DDoS,In Progress,New info
 1003,2024-04-12 18:00:00.000000,Medium,Phishing,Open,Incident 3 description
 1004,2024-08-02 10:00:00.000000,Medium,Phishing,In Progress,Incident 4 description
-1011,2024-07-10 20:00:00.000000,Medium,Misconfiguration,In Progress,Incident 11 description
 1013,2024-01-22 11:00:00.000000,Low,Phishing,In Progress,Incident 13 description
 1014,2024-02-18 09:00:00.000000,Medium,DDoS,In Progress,Incident 14 description
 1015,2024-07-06 15:00:00.000000,Low,Malware,Resolved,Incident 15 description
@@ -104,4 +103,4 @@ incident_id,timestamp,severity,category,status,description
 1111,2025-09-30 04:23:45.891604,High,Phishing,Open,Recent Phishing Attempt 11
 1112,2025-10-22 12:23:45.891611,High,Phishing,In Progress,Recent Phishing Attempt 12
 1113,2025-10-26 00:23:45.891618,High,Phishing,Open,Recent Phishing Attempt 13
-1114,2025-09-30 20:23:45.891624,High,Phishing,Open,Recent Phishing Attempt 14
+1114,2000-06-04 23:36:35,Medium,Misconfiguration,Resolved,New information

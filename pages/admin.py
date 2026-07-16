@@ -2,8 +2,12 @@ import streamlit as st
 import time
 import pandas as pd
 from datetime import datetime
-from app_model.users import get_all_users, delete_user, get_user, getfailed_attempts, getlast_login, migrate_add_columns
+from app_model.users import get_all_users, delete_user, get_user, getfailed_attempts, getlast_login, migrate_add_columns, getprofile_pic
 from app_model.db import get_connection
+from app_model.cyber import get_all_cyber_incidents, add_cyber_incident, delete_cyber_incident, update_cyber_incident
+from app_model.it_tickets import get_all_it_tickets, add_it_ticket, delete_it_ticket, update_it_ticket
+from app_model.metadata import get_all_datasets_metadata, add_dataset_metadata, delete_dataset_metadata, update_dataset_metadata
+
 import io
 
 st.set_page_config(page_title="Admin Panel", page_icon="🔐", layout="wide")
@@ -73,7 +77,7 @@ with tab_users:
                 'Username': user_name,
                 'Email': user_email,
                 'Status': status,
-                'Failed Attempts': attempts
+                'Profile pic': 'Yes' if getprofile_pic(conn, user_name) else 'No',
             })
         st.dataframe(pd.DataFrame(data), use_container_width=True)
 
@@ -138,34 +142,35 @@ with tab_inactive:
         st.dataframe(pd.DataFrame(data), use_container_width=True)
 
 with tab_cyber:
-    cyber = False
     st.subheader("🛡️ Manage Cyber Incidents")
-    cyber_df = pd.read_csv('DATA/cyber_incidents.csv')
+    cyber_df = get_all_cyber_incidents(conn)
     st.dataframe(cyber_df, use_container_width=True)
 
+    # ---------- Delete ----------
     st.divider()
     st.subheader("Delete Row")
     cyber_delete_id = st.text_input("Enter Incident ID to delete", key="cyber_delete_id")
+
     if st.button("Delete Row", key="cyber_delete_btn"):
         if not cyber_delete_id:
             st.error("Please enter an Incident ID.")
         else:
             try:
                 cyber_delete_id = int(cyber_delete_id)
+                if cyber_delete_id not in cyber_df['incident_id'].values:
+                    st.error(f"Incident ID {cyber_delete_id} not found.")
+                else:
+                    delete_cyber_incident(conn, cyber_delete_id)
+                    st.success(f'Incident ID {cyber_delete_id} deleted successfully.')
+                    st.rerun()
             except ValueError:
                 st.error("Incident ID must be a whole number, not a decimal or text.")
-                cyber = True
-            if cyber_delete_id not in cyber_df['incident_id'].values:
-                st.error(f"Incident ID {cyber_delete_id} not found.")
-            else:
-                cyber_df = cyber_df[cyber_df['incident_id'] != cyber_delete_id]
-                cyber_df.to_csv('DATA/cyber_incidents.csv', index=False)
-                st.success(f'Incident ID {cyber_delete_id} deleted successfully.')
-                st.rerun()
 
+    # ---------- Update ----------
     st.divider()
     st.subheader("Update Row")
     cyber_update_id = st.text_input("Enter Incident ID to update", key="cyber_update_id")
+
     col1, col2 = st.columns(2)
     with col1:
         new_severity = st.selectbox("New Severity", cyber_df['severity'].unique(), key="cyber_severity")
@@ -173,29 +178,33 @@ with tab_cyber:
         new_category = st.selectbox("New Category", cyber_df['category'].unique(), key="cyber_category")
     new_status = st.selectbox("New Status", cyber_df['status'].unique(), key="cyber_status")
     new_description = st.text_input("New Description", key="cyber_description")
+
     if st.button("Update Row", key="cyber_update_btn"):
         if not cyber_update_id:
             st.error("Please enter an Incident ID.")
         else:
             try:
                 cyber_update_id = int(cyber_update_id)
+                if cyber_update_id not in cyber_df['incident_id'].values:
+                    st.error(f"Incident ID {cyber_update_id} not found.")
+                else:
+                    update_cyber_incident(
+                        conn,
+                        cyber_update_id,
+                        new_severity,
+                        new_category,
+                        new_status,
+                        new_description if new_description else None
+                    )
+                    st.success(f'Incident ID {cyber_update_id} updated successfully.')
+                    st.rerun()
             except ValueError:
                 st.error("Incident ID must be a whole number, not a decimal or text.")
-                cyber = True
-            if cyber_update_id not in cyber_df['incident_id'].values:
-                st.error(f"Incident ID {cyber_update_id} not found.")
-            else:
-                cyber_df.loc[cyber_df['incident_id'] == cyber_update_id, 'severity'] = new_severity
-                cyber_df.loc[cyber_df['incident_id'] == cyber_update_id, 'category'] = new_category
-                cyber_df.loc[cyber_df['incident_id'] == cyber_update_id, 'status'] = new_status
-                if new_description:
-                    cyber_df.loc[cyber_df['incident_id'] == cyber_update_id, 'description'] = new_description
-                cyber_df.to_csv('DATA/cyber_incidents.csv', index=False)
-                st.success(f'Incident ID {cyber_update_id} updated successfully.')
-                st.rerun()
 
+    # ---------- Add ----------
     st.divider()
     st.subheader("Add Row")
+
     col1, col2, col3 = st.columns(3)
     with col1:
         new_timestamp = st.text_input("Timestamp (YYYY-MM-DD HH:MM:SS)", key="cyber_new_timestamp")
@@ -203,111 +212,131 @@ with tab_cyber:
         new_severity_add = st.text_input("Severity", key="cyber_new_severity")
     with col3:
         new_category_add = st.text_input("Category", key="cyber_new_category")
+
     col4, col5 = st.columns(2)
     with col4:
         new_status_add = st.text_input("Status", key="cyber_new_status")
     with col5:
         new_description_add = st.text_input("Description", key="cyber_new_description")
+
     if st.button("Add Row", key="cyber_add_btn"):
+        errors = []
+
         if not new_timestamp or not new_severity_add or not new_category_add or not new_status_add or not new_description_add:
-            st.error("Please fill in all fields.")
+            errors.append("Please fill in all fields.")
         else:
             try:
                 datetime.strptime(new_timestamp, '%Y-%m-%d %H:%M:%S')
             except ValueError:
-                st.error("Invalid timestamp format. Use YYYY-MM-DD HH:MM:SS (e.g. 2024-01-15 10:30:00)")
-                cyber = True
+                errors.append("Invalid timestamp format. Use YYYY-MM-DD HH:MM:SS (e.g. 2024-01-15 10:30:00)")
+
             valid_severities = [s.lower() for s in cyber_df['severity'].unique()]
             if new_severity_add.lower() not in valid_severities:
-                st.error(f"Invalid severity. Choose from: {', '.join(cyber_df['severity'].unique())}")
-                cyber = True
+                errors.append(f"Invalid severity. Choose from: {', '.join(cyber_df['severity'].unique())}")
+
             valid_categories = [c.lower() for c in cyber_df['category'].unique()]
             if new_category_add.lower() not in valid_categories:
-                st.error(f"Invalid category. Choose from: {', '.join(cyber_df['category'].unique())}")
-                cyber = True
+                errors.append(f"Invalid category. Choose from: {', '.join(cyber_df['category'].unique())}")
+
             valid_statuses = [s.lower() for s in cyber_df['status'].unique()]
             if new_status_add.lower() not in valid_statuses:
-                st.error(f"Invalid status. Choose from: {', '.join(cyber_df['status'].unique())}")
-                cyber = True
-            new_id = int(cyber_df['incident_id'].max()) + 1
-            new_row = {
-                'incident_id': new_id,
-                'timestamp': new_timestamp,
-                'severity': new_severity_add,
-                'category': new_category_add,
-                'status': new_status_add,
-                'description': new_description_add
-            }
-            cyber_df = pd.concat([cyber_df, pd.DataFrame([new_row])], ignore_index=True)
-            cyber_df.to_csv('DATA/cyber_incidents.csv', index=False)
-            st.success(f"Row added successfully with ID {new_id}.")
+                errors.append(f"Invalid status. Choose from: {', '.join(cyber_df['status'].unique())}")
+
+        if errors:
+            for error in errors:
+                st.error(error)
+        else:
+            add_cyber_incident(
+                conn,
+                new_timestamp,
+                new_severity_add,
+                new_category_add,
+                new_status_add,
+                new_description_add
+            )
+            st.success("Row added successfully.")
             st.rerun()
 
+
+# ==========================================
+# IT TICKETS TAB
+# ==========================================
 with tab_tickets:
-    tickets = False
     st.subheader("🎫 Manage IT Tickets")
-    tickets_df = pd.read_csv('DATA/it_tickets.csv')
+    tickets_df = get_all_it_tickets(conn)
     st.dataframe(tickets_df, use_container_width=True)
 
+    # ---------- Delete ----------
     st.divider()
     st.subheader("Delete Row")
     tickets_delete_id = st.text_input("Enter Ticket ID to delete", key="tickets_delete_id")
+
     if st.button("Delete Row", key="tickets_delete_btn"):
         if not tickets_delete_id:
             st.error("Please enter a Ticket ID.")
         else:
             try:
                 tickets_delete_id = int(tickets_delete_id)
+                if tickets_delete_id not in tickets_df['ticket_id'].values:
+                    st.error(f"Ticket ID {tickets_delete_id} not found.")
+                else:
+                    delete_it_ticket(conn, tickets_delete_id)
+                    st.success(f'Ticket ID {tickets_delete_id} deleted successfully.')
+                    st.rerun()
             except ValueError:
                 st.error("Ticket ID must be a whole number, not a decimal or text.")
-                tickets = True
-            if tickets_delete_id not in tickets_df['ticket_id'].values:
-                st.error(f"Ticket ID {tickets_delete_id} not found.")
-            else:
-                tickets_df = tickets_df[tickets_df['ticket_id'] != tickets_delete_id]
-                tickets_df.to_csv('DATA/it_tickets.csv', index=False)
-                st.success(f'Ticket ID {tickets_delete_id} deleted successfully.')
-                st.rerun()
 
+    # ---------- Update ----------
     st.divider()
     st.subheader("Update Row")
     tickets_update_id = st.text_input("Enter Ticket ID to update", key="tickets_update_id")
+
     col1, col2 = st.columns(2)
     with col1:
         new_priority = st.selectbox("New Priority", tickets_df['priority'].unique(), key="tickets_priority")
     with col2:
         new_status = st.selectbox("New Status", tickets_df['status'].unique(), key="tickets_status")
     new_resolution = st.text_input("New Resolution Time (hours)", key="tickets_resolution")
+
     if st.button("Update Row", key="tickets_update_btn"):
         if not tickets_update_id:
             st.error("Please enter a Ticket ID.")
         else:
             try:
                 tickets_update_id = int(tickets_update_id)
+                if tickets_update_id not in tickets_df['ticket_id'].values:
+                    st.error(f"Ticket ID {tickets_update_id} not found.")
+                else:
+                    resolution_valid = True
+                    resolution_value = None
+
+                    if new_resolution:
+                        try:
+                            resolution_value = int(new_resolution)
+                            if resolution_value < 0:
+                                st.error("Resolution time cannot be negative.")
+                                resolution_valid = False
+                        except ValueError:
+                            st.error("Resolution time must be a whole number.")
+                            resolution_valid = False
+
+                    if resolution_valid:
+                        update_it_ticket(
+                            conn,
+                            tickets_update_id,
+                            new_priority,
+                            new_status,
+                            resolution_value
+                        )
+                        st.success(f'Ticket ID {tickets_update_id} updated successfully.')
+                        st.rerun()
             except ValueError:
                 st.error("Ticket ID must be a whole number, not a decimal or text.")
-                tickets = True
-            if tickets_update_id not in tickets_df['ticket_id'].values:
-                st.error(f"Ticket ID {tickets_update_id} not found.")
-            else:
-                if new_resolution:
-                    try:
-                        new_resolution = int(new_resolution)
-                        if new_resolution < 0:
-                            st.error("Resolution time cannot be negative.")
-                            tickets = True
-                    except ValueError:
-                        st.error("Resolution time must be a whole number, not a decimal or text.")
-                        tickets = True
-                    tickets_df.loc[tickets_df['ticket_id'] == tickets_update_id, 'resolution_time_hours'] = new_resolution
-                tickets_df.loc[tickets_df['ticket_id'] == tickets_update_id, 'priority'] = new_priority
-                tickets_df.loc[tickets_df['ticket_id'] == tickets_update_id, 'status'] = new_status
-                tickets_df.to_csv('DATA/it_tickets.csv', index=False)
-                st.success(f'Ticket ID {tickets_update_id} updated successfully.')
-                st.rerun()
 
+    # ---------- Add ----------
     st.divider()
     st.subheader("Add Row")
+
     col1, col2 = st.columns(2)
     with col1:
         new_priority_add = st.text_input("Priority", key="tickets_new_priority")
@@ -317,75 +346,85 @@ with tab_tickets:
         new_created_at = st.text_input("Created At (YYYY-MM-DD HH:MM:SS)", key="tickets_new_created_at")
         new_resolution_add = st.text_input("Resolution Time (hours)", key="tickets_new_resolution")
     new_description_add = st.text_input("Description", key="tickets_new_description")
+
     if st.button("Add Row", key="tickets_add_btn"):
-        if not new_priority_add or not new_status_add or not new_created_at or not new_description_add or not new_assigned_to or not new_resolution_add:
-            st.error("Please fill in all fields.")
+        errors = []
+        resolution_int = None
+
+        if (not new_priority_add or not new_status_add or not new_created_at or
+                not new_description_add or not new_assigned_to or not new_resolution_add):
+            errors.append("Please fill in all fields.")
         else:
             try:
                 datetime.strptime(new_created_at, '%Y-%m-%d %H:%M:%S')
             except ValueError:
-                st.error("Invalid date format. Use YYYY-MM-DD HH:MM:SS (e.g. 2024-01-15 10:30:00)")
-                tickets = True
+                errors.append("Invalid date format. Use YYYY-MM-DD HH:MM:SS (e.g. 2024-01-15 10:30:00)")
+
             try:
-                new_resolution_add = int(new_resolution_add)
-                if new_resolution_add < 0:
-                    st.error("Resolution time cannot be negative.")
-                    tickets = True
+                resolution_int = int(new_resolution_add)
+                if resolution_int < 0:
+                    errors.append("Resolution time cannot be negative.")
             except ValueError:
-                st.error("Resolution time must be a whole number, not a decimal or text.")
-                tickets = True
+                errors.append("Resolution time must be a whole number.")
+
             valid_priorities = [p.lower() for p in tickets_df['priority'].unique()]
             if new_priority_add.lower() not in valid_priorities:
-                st.error(f"Invalid priority. Choose from: {', '.join(tickets_df['priority'].unique())}")
-                tickets = True
+                errors.append(f"Invalid priority. Choose from: {', '.join(tickets_df['priority'].unique())}")
+
             valid_statuses = [s.lower() for s in tickets_df['status'].unique()]
             if new_status_add.lower() not in valid_statuses:
-                st.error(f"Invalid status. Choose from: {', '.join(tickets_df['status'].unique())}")
-                tickets = True
-            new_id = int(tickets_df['ticket_id'].max()) + 1
-            new_row = {
-                'ticket_id': new_id,
-                'priority': new_priority_add,
-                'description': new_description_add,
-                'status': new_status_add,
-                'assigned_to': new_assigned_to,
-                'created_at': new_created_at,
-                'resolution_time_hours': new_resolution_add
-            }
-            tickets_df = pd.concat([tickets_df, pd.DataFrame([new_row])], ignore_index=True)
-            tickets_df.to_csv('DATA/it_tickets.csv', index=False)
-            st.success(f"Row added successfully with ID {new_id}.")
+                errors.append(f"Invalid status. Choose from: {', '.join(tickets_df['status'].unique())}")
+
+        if errors:
+            for error in errors:
+                st.error(error)
+        else:
+            add_it_ticket(
+                conn,
+                new_priority_add,
+                new_description_add,
+                new_status_add,
+                new_assigned_to,
+                new_created_at,
+                resolution_int
+            )
+            st.success("Row added successfully.")
             st.rerun()
 
+
+# ==========================================
+# METADATA TAB
+# ==========================================
 with tab_metadata:
-    meta = False
     st.subheader("📊 Manage Metadata")
-    metadata_df = pd.read_csv('DATA/datasets_metadata.csv')
+    metadata_df = get_all_datasets_metadata(conn)
     st.dataframe(metadata_df, use_container_width=True)
 
+    # ---------- Delete ----------
     st.divider()
     st.subheader("Delete Row")
     metadata_delete_id = st.text_input("Enter Dataset ID to delete", key="metadata_delete_id")
+
     if st.button("Delete Row", key="metadata_delete_btn"):
         if not metadata_delete_id:
             st.error("Please enter a Dataset ID.")
         else:
             try:
                 metadata_delete_id = int(metadata_delete_id)
+                if metadata_delete_id not in metadata_df['dataset_id'].values:
+                    st.error(f"Dataset ID {metadata_delete_id} not found.")
+                else:
+                    delete_dataset_metadata(conn, metadata_delete_id)
+                    st.success(f'Dataset ID {metadata_delete_id} deleted successfully.')
+                    st.rerun()
             except ValueError:
                 st.error("Dataset ID must be a whole number, not a decimal or text.")
-                meta = True
-            if metadata_delete_id not in metadata_df['dataset_id'].values:
-                st.error(f"Dataset ID {metadata_delete_id} not found.")
-            else:
-                metadata_df = metadata_df[metadata_df['dataset_id'] != metadata_delete_id]
-                metadata_df.to_csv('DATA/datasets_metadata.csv', index=False)
-                st.success(f'Dataset ID {metadata_delete_id} deleted successfully.')
-                st.rerun()
 
+    # ---------- Update ----------
     st.divider()
     st.subheader("Update Row")
     metadata_update_id = st.text_input("Enter Dataset ID to update", key="metadata_update_id")
+
     col1, col2 = st.columns(2)
     with col1:
         new_name_update = st.text_input("New Name", key="metadata_name_update")
@@ -393,48 +432,57 @@ with tab_metadata:
     with col2:
         new_uploaded_by_update = st.text_input("New Uploaded By", key="metadata_uploaded_by_update")
         new_columns_update = st.text_input("New Columns", key="metadata_columns_update")
+
     if st.button("Update Row", key="metadata_update_btn"):
         if not metadata_update_id:
             st.error("Please enter a Dataset ID.")
         else:
             try:
                 metadata_update_id = int(metadata_update_id)
+                if metadata_update_id not in metadata_df['dataset_id'].values:
+                    st.error(f"Dataset ID {metadata_update_id} not found.")
+                else:
+                    errors = []
+                    rows_int = None
+                    columns_int = None
+
+                    if new_rows_update:
+                        try:
+                            rows_int = int(new_rows_update)
+                            if rows_int <= 0:
+                                errors.append("Rows must be greater than 0.")
+                        except ValueError:
+                            errors.append("Rows must be a whole number.")
+
+                    if new_columns_update:
+                        try:
+                            columns_int = int(new_columns_update)
+                            if columns_int <= 0:
+                                errors.append("Columns must be greater than 0.")
+                        except ValueError:
+                            errors.append("Columns must be a whole number.")
+
+                    if errors:
+                        for error in errors:
+                            st.error(error)
+                    else:
+                        update_dataset_metadata(
+                            conn,
+                            metadata_update_id,
+                            new_name_update if new_name_update else None,
+                            rows_int,
+                            columns_int,
+                            new_uploaded_by_update if new_uploaded_by_update else None
+                        )
+                        st.success(f'Dataset ID {metadata_update_id} updated successfully.')
+                        st.rerun()
             except ValueError:
                 st.error("Dataset ID must be a whole number, not a decimal or text.")
-                meta = True
-            if metadata_update_id not in metadata_df['dataset_id'].values:
-                st.error(f"Dataset ID {metadata_update_id} not found.")
-            else:
-                if new_rows_update:
-                    try:
-                        new_rows_update = int(new_rows_update)
-                        if new_rows_update <= 0:
-                            st.error("Rows must be greater than 0.")
-                            meta = True
-                    except ValueError:
-                        st.error("Rows must be a whole number, not a decimal or text.")
-                        meta = True
-                    metadata_df.loc[metadata_df['dataset_id'] == metadata_update_id, 'rows'] = new_rows_update
-                if new_columns_update:
-                    try:
-                        new_columns_update = int(new_columns_update)
-                        if new_columns_update <= 0:
-                            st.error("Columns must be greater than 0.")
-                            meta = True
-                    except ValueError:
-                        st.error("Columns must be a whole number, not a decimal or text.")
-                        meta = True
-                    metadata_df.loc[metadata_df['dataset_id'] == metadata_update_id, 'columns'] = new_columns_update
-                if new_name_update:
-                    metadata_df.loc[metadata_df['dataset_id'] == metadata_update_id, 'name'] = new_name_update
-                if new_uploaded_by_update:
-                    metadata_df.loc[metadata_df['dataset_id'] == metadata_update_id, 'uploaded_by'] = new_uploaded_by_update
-                metadata_df.to_csv('DATA/datasets_metadata.csv', index=False)
-                st.success(f'Dataset ID {metadata_update_id} updated successfully.')
-                st.rerun()
 
+    # ---------- Add ----------
     st.divider()
     st.subheader("Add Row")
+
     col1, col2 = st.columns(2)
     with col1:
         new_name_add = st.text_input("Dataset Name", key="metadata_new_name")
@@ -443,44 +491,48 @@ with tab_metadata:
         new_uploaded_by_add = st.text_input("Uploaded By", key="metadata_new_uploaded_by")
         new_columns_add = st.text_input("Columns", key="metadata_new_columns")
     new_upload_date = st.text_input("Upload Date (YYYY-MM-DD)", key="metadata_new_upload_date")
+
     if st.button("Add Row", key="metadata_add_btn"):
+        errors = []
+        rows_int = None
+        columns_int = None
+
         if not new_name_add or not new_uploaded_by_add or not new_upload_date or not new_rows_add or not new_columns_add:
-            st.error("Please fill in all fields.")
+            errors.append("Please fill in all fields.")
         else:
             try:
                 datetime.strptime(new_upload_date, '%Y-%m-%d')
             except ValueError:
-                st.error("Invalid date format. Use YYYY-MM-DD (e.g. 2024-01-15)")
-                meta = True
+                errors.append("Invalid date format. Use YYYY-MM-DD (e.g. 2024-01-15)")
+
             try:
-                new_rows_add = int(new_rows_add)
-                if new_rows_add <= 0:
-                    st.error("Rows must be greater than 0.")
-                    meta = True
+                rows_int = int(new_rows_add)
+                if rows_int <= 0:
+                    errors.append("Rows must be greater than 0.")
             except ValueError:
-                st.error("Rows must be a whole number, not a decimal or text.")
-                meta = True
+                errors.append("Rows must be a whole number.")
+
             try:
-                new_columns_add = int(new_columns_add)
-                if new_columns_add <= 0:
-                    st.error("Columns must be greater than 0.")
-                    meta = True
+                columns_int = int(new_columns_add)
+                if columns_int <= 0:
+                    errors.append("Columns must be greater than 0.")
             except ValueError:
-                st.error("Columns must be a whole number, not a decimal or text.")
-                meta = True
+                errors.append("Columns must be a whole number.")
+
             if metadata_df['name'].str.lower().eq(new_name_add.lower()).any():
-                st.error(f"Dataset name '{new_name_add}' already exists.")
-                meta = True
-            new_id = int(metadata_df['dataset_id'].max()) + 1
-            new_row = {
-                'dataset_id': new_id,
-                'name': new_name_add,
-                'rows': new_rows_add,
-                'columns': new_columns_add,
-                'uploaded_by': new_uploaded_by_add,
-                'upload_date': new_upload_date
-            }
-            metadata_df = pd.concat([metadata_df, pd.DataFrame([new_row])], ignore_index=True)
-            metadata_df.to_csv('DATA/datasets_metadata.csv', index=False)
-            st.success(f"Row added successfully with ID {new_id}.")
+                errors.append(f"Dataset name '{new_name_add}' already exists.")
+
+        if errors:
+            for error in errors:
+                st.error(error)
+        else:
+            add_dataset_metadata(
+                conn,
+                new_name_add,
+                rows_int,
+                columns_int,
+                new_uploaded_by_add,
+                new_upload_date
+            )
+            st.success("Row added successfully.")
             st.rerun()

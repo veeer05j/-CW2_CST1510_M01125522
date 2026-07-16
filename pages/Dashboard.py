@@ -103,7 +103,7 @@ with st.sidebar:
 if page == "🛡️ Cyber Incidents":
     st.title("🛡️ Cyber Incidents")
     data = get_all_cyber_incidents(conn)
-    data['timestamp'] = pd.to_datetime(data['timestamp'])
+    data['timestamp'] = pd.to_datetime(data['timestamp'], format='mixed', errors='coerce')
     show_all = st.checkbox('Show all data', value=True)
 
     if show_all:
@@ -153,7 +153,7 @@ if page == "🛡️ Cyber Incidents":
 elif page == "🎫 IT Tickets":
     st.title("🎫 IT Tickets")
     data = get_all_it_tickets(conn)
-    data['created_at'] = pd.to_datetime(data['created_at'])
+    data['created_at'] = pd.to_datetime(data['created_at'], format='mixed', errors='coerce')
     show_all = st.checkbox('Show all data', value=True)
 
     if show_all:
