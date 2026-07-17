@@ -53,64 +53,66 @@ with tab_login:
     current_user_locked = False
 
     if st.button("Log in"):
-        #check if the user is currently locked out
-        if st.session_state['username_locked_until']:
-            remaining = st.session_state['username_locked_until'] - time.time()
-            if remaining > 0:
-                mins, secs = int(remaining // 60), int(remaining % 60)
-                st.error(f'Too many failed attempts. Try again in {mins} min {secs} sec.')
-                current_user_locked = True
-            else:
-                #after session lockout time has passed, reset the lockout state
-                st.session_state['username_locked_until'] = None
-                st.session_state['username_attempts'] = 0
-                if login_username:
-                    setfailed_attempts(conn, login_username, 0, 0)
-# ask the user to enter both username and password if they are not locked out
-        if not current_user_locked:
-            if not login_username or not login_password:
-                st.error('Please enter both username and password.')
-            else:
-                user = get_user(conn, login_username)
+        # ask the user to enter both username and password
+        if not login_username or not login_password:
+            st.error('Please enter both username and password.')
+        else:
+            user = get_user(conn, login_username)
 
-                if not user:
-                    st.session_state['username_attempts'] += 1
-                    attempts_left = 3 - st.session_state['username_attempts']
-                    if st.session_state['username_attempts'] >= 3:
-                        st.session_state['username_locked_until'] = time.time() + 600
-                        st.error('Too many failed attempts. Login disabled for 10 minutes.')
-                    else:
-                        st.error(f'User not found. {attempts_left} attempt(s) left.')
+            if not user:
+                # username does not exist — track fake attempts by session (no DB record)
+                st.session_state['username_attempts'] += 1
+                attempts_left = 3 - st.session_state['username_attempts']
+                if st.session_state['username_attempts'] >= 3:
+                    st.session_state['username_locked_until'] = time.time() + 600
+                    st.error('Too many failed attempts. Login disabled for 10 minutes.')
                 else:
-                    id, user_name, user_hash, user_email, *_ = user
+                    st.error(f'User not found. {attempts_left} attempt(s) left.')
+            else:
+                id, user_name, user_hash, user_email, *_ = user
 
+                # check if THIS specific user is locked out (from database)
+                failed_attempts, locked_until = getfailed_attempts(conn, user_name)
+
+                if locked_until and locked_until > time.time():
+                    remaining = locked_until - time.time()
+                    if remaining > 0:
+                        mins, secs = int(remaining // 60), int(remaining % 60)
+                        st.error(f'Too many failed attempts. Try again in {mins} min {secs} sec.')
+                        current_user_locked = True
+                    else:
+                        # lockout time has passed, reset the lockout state for this user
+                        setfailed_attempts(conn, user_name, 0, 0)
+                        failed_attempts = 0
+
+                # only try to log in if the user is not locked out
+                if not current_user_locked:
                     if is_valid_hash(login_password, user_hash):
-                       #after login reset failed attempts to 0
+                        # after login reset failed attempts to 0
+                        setfailed_attempts(conn, user_name, 0, 0)
+                        setlast_login(conn, user_name)
                         st.session_state['username_attempts'] = 0
                         st.session_state['username_locked_until'] = None
-                        setfailed_attempts(conn, user_name, 0, 0)
-                        
-                        setlast_login(conn, user_name)
                         st.session_state['logged_in'] = True
                         st.session_state['username'] = user_name
                         st.success(f'Welcome back, {user_name}!')
                         st.switch_page("pages/Dashboard.py")
                     else:
-                        st.session_state['username_attempts'] += 1
-                        
-                        if st.session_state['username_attempts'] >= 3:
-                            st.session_state['username_locked_until'] = time.time() + 600
-                            #sync database  to locked state
-                            setfailed_attempts(conn, user_name, 3, time.time() + 600)
-                            
+                        # wrong password — increment DB counter for THIS user
+                        new_attempts = failed_attempts + 1
+
+                        if new_attempts >= 3:
+                            # sync database to locked state
+                            setfailed_attempts(conn, user_name, new_attempts, time.time() + 600)
+
                             subject = "⚠️ Security Alert: Account Locked"
-                            body = f"Hello {user_name},\n\nYour account access has been restricted on this device for 10 minutes due to 3 failed login attempts."
+                            body = f"Hello {user_name},\n\nYour account access has been restricted for 10 minutes due to 3 failed login attempts."
                             send_system_email(user_email, subject, body)
                             st.error('Too many failed attempts. Login disabled for 10 minutes. A security email has been sent.')
                         else:
                             # sync database to current failed attempts
-                            setfailed_attempts(conn, user_name, st.session_state['username_attempts'], 0)
-                            attempts_left = 3 - st.session_state['username_attempts']
+                            setfailed_attempts(conn, user_name, new_attempts, 0)
+                            attempts_left = 3 - new_attempts
                             st.error(f'Incorrect password. {attempts_left} attempt(s) left.')
 
     if st.button("Forgot Password?"):
