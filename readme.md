@@ -20,8 +20,10 @@
 3. **Install dependencies:**
    pip install -r requirements.txt
 
-# .streamlit/secrets.toml
-
+# How to create secrets.toml
+Create a folder in the workspace named as  .streamlit.
+Inside the folder create a file named as  secrets.toml.
+Inside the secrets.toml file put these details:
 GROQ_API_KEY = "your_groq_api_key_here"
 EMAIL_USER = "your_test_email@gmail.com"
 EMAIL_PASS = "your_gmail_app_password_here" ## EMAIL_PASS refers to a 16-digit Google App Password. It is required for Gmail SMTP access when 2FA is enabled. 
@@ -52,3 +54,8 @@ EMAIL_PASS = "your_gmail_app_password_here"
 4. name the project and copy the api key
 5. paste the api key 
 6. here is the template:   GROQ_API_KEY = "your_groq_api_key_here"
+
+# hoe to clone my repo
+1. Copy the repo address found in my report
+2. Return to VSCode and >git clone and past the repo address
+3. Place in your working directory
